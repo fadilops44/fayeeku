@@ -1,0 +1,30 @@
+---
+title: Diagramme de séquence — Cycle de facturation horaire
+---
+sequenceDiagram
+    autonumber
+    participant Q as BullMQ (Redis)
+    participant C as Cycle de facturation
+    participant D as PostgreSQL
+    actor G as Marchand
+    participant WA as WhatsApp
+    actor M as Membre
+
+    Q->>C: Tâche « billing-cycle » (chaque heure, 3 essais)
+    C->>D: Inscriptions actives dont l'échéance tombe dans 48 h
+    loop Pour chaque inscription
+        C->>D: Crée l'échéance (unique inscription + date)
+        C->>D: Avance nextBillingAt (calcul depuis la date de référence)
+    end
+    C->>D: Échéances PENDING des inscriptions actives
+    loop Pour chaque échéance
+        alt J+3 passé, 6 relances parties, dernière il y a 24 h
+            C->>D: Échéance FAILED, inscription SUSPENDED,<br/>message de suspension, notification, audit
+        else Étape de relance due (J-2, J-1, J0, J+6h, J+1, J+2)
+            C->>D: Mise à jour conditionnelle de l'étape<br/>(aucun doublon si deux cycles se croisent)
+            C->>D: Message préparé + lien wa.me
+        end
+    end
+    C->>D: Notification « N relances prêtes » par marchand
+    G->>WA: Clique « Envoyer » (message prérempli)
+    WA->>M: Rappel avec lien de paiement

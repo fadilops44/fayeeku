@@ -1,0 +1,143 @@
+# Pipeline d'intégration et de livraison continues de Fayeeku
+#
+#  1. qualite   : types, tests unitaires et d'intégration (PostgreSQL réel), construction, audit
+#  2. e2e       : application démarrée + parcours complet dans Chrome
+#  3. image     : construction de l'image Docker, publiée sur GHCR (branche main uniquement)
+#  4. deploiement : livraison continue avec validation humaine (environnement « production »)
+#
+# Un échec à n'importe quelle étape bloque les suivantes.
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  qualite:
+    name: Qualité et tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fayeeku
+          POSTGRES_PASSWORD: fayeeku_ci
+          POSTGRES_DB: fayeeku
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fayeeku" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://fayeeku:fayeeku_ci@localhost:5432/fayeeku
+      TEST_DATABASE_URL: postgresql://fayeeku:fayeeku_ci@localhost:5432/fayeeku_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Vérification des types
+        run: npm run lint
+      - name: Tests unitaires et d'intégration
+        run: npm test
+      - name: Construction de l'interface
+        run: npm run build
+      # Bloquant pour les failles critiques. Les failles élevées restantes sont des risques acceptés
+      # et documentés (docs/dossier-technique.md, § Sécurité) : elles sont affichées sans bloquer.
+      - name: Audit des dépendances
+        run: |
+          npm audit --omit=dev --audit-level=critical
+          npm audit --omit=dev --audit-level=high || echo "::warning::Failles élevées connues, voir le dossier technique"
+
+  e2e:
+    name: Parcours de bout en bout
+    needs: qualite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fayeeku
+          POSTGRES_PASSWORD: fayeeku_ci
+          POSTGRES_DB: fayeeku
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fayeeku" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Configuration de test (secrets générés pour ce job)
+        run: |
+          cp .env.example .env
+          sed -i "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://fayeeku:fayeeku_ci@localhost:5432/fayeeku|" .env
+          sed -i "s|^REDIS_URL=.*|REDIS_URL=|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')|" .env
+          sed -i "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr -d '\n')|" .env
+          sed -i "s|^SIMULATOR_WEBHOOK_SECRET=.*|SIMULATOR_WEBHOOK_SECRET=sim_$(openssl rand -hex 24)|" .env
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      - name: Démarrage de l'application
+        run: |
+          npm run dev > app.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3010/api/health && break; sleep 1; done
+      - name: Parcours complet dans Chrome
+        run: node --env-file=.env tests/e2e/parcours.mjs e2e-captures
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Captures et journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ github.sha }}
+          path: |
+            e2e-captures
+            app.log
+
+  image:
+    name: Image Docker
+    needs: [qualite, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construction de l'image
+        run: docker build -t ghcr.io/${{ github.repository }}:${{ github.sha }} .
+      - name: Publication sur GHCR (main uniquement)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
+
+  deploiement:
+    name: Déploiement en production
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # L'environnement « production » exige l'approbation d'une personne autorisée (réglage GitHub)
+    environment: production
+    steps:
+      - name: Déploiement de la version ${{ github.sha }} sur le serveur
+        env:
+          SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+        run: |
+          install -m 600 /dev/null key && echo "$SSH_KEY" > key
+          ssh -i key -o StrictHostKeyChecking=accept-new deploy@"$SSH_HOST" \
+            "cd /opt/fayeeku && FAYEEKU_IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }} docker compose --profile app up -d && sleep 10 && curl -sf http://127.0.0.1:4100/api/health"
+          rm -f key

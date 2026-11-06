@@ -1,0 +1,28 @@
+---
+title: Diagramme de contexte — Fayeeku
+---
+flowchart LR
+    marchand(["👤 Marchand<br/>(gérant d'école, de salle…)"])
+    membre(["👤 Membre<br/>(client qui paie)"])
+    admin(["👤 Administrateur<br/>plateforme"])
+
+    subgraph sys["Système Fayeeku"]
+        app["Application web<br/>+ API + cycle de facturation"]
+    end
+
+    wave[["Wave<br/>API Checkout"]]
+    om[["Orange Money<br/>(prévu — simulé)"]]
+    wa[["WhatsApp<br/>(liens wa.me)"]]
+    gemini[["Google Gemini<br/>(facultatif)"]]
+
+    marchand -- "gère membres, plans,<br/>suit les paiements" --> app
+    admin -- "supervise, suspend,<br/>déclenche le cycle" --> app
+    membre -- "ouvre son lien,<br/>choisit le moyen de paiement" --> app
+    app -- "crée une session<br/>de paiement" --> wave
+    wave -- "notification signée<br/>(webhook)" --> app
+    membre -. "valide avec son<br/>code secret" .-> wave
+    app -. "même interface,<br/>non intégrée" .-> om
+    app -- "prépare messages<br/>et liens" --> wa
+    marchand -- "envoie d'un clic" --> wa
+    wa -- "rappel + lien" --> membre
+    app -- "agrégats anonymes" --> gemini

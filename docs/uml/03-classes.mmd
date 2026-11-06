@@ -1,0 +1,96 @@
+---
+title: Diagramme de classes (modèle de données) — Fayeeku
+---
+classDiagram
+    direction LR
+    class Merchant {
+        +String businessName
+        +String email
+        +MerchantStatus status
+        -String waveApiKeyEnc
+        -String waveWebhookSecretEnc
+    }
+    class User {
+        +String email
+        -String passwordHash
+        +String name
+        +Role role
+    }
+    class RefreshToken {
+        -String tokenHash
+        +DateTime expiresAt
+        +DateTime revokedAt
+    }
+    class Customer {
+        +String name
+        +String phone
+        +String email
+        +CustomerStatus status
+    }
+    class Plan {
+        +String title
+        +Int amount
+        +Frequency frequency
+        +Channel channel
+        +PlanStatus status
+        +DateTime startDate
+        +DateTime endDate
+    }
+    class Subscription {
+        +String payToken
+        +SubscriptionStatus status
+        +DateTime anchorAt
+        +Int periodsBilled
+        +DateTime nextBillingAt
+    }
+    class Invoice {
+        +String reference
+        +Int amount
+        +DateTime dueAt
+        +InvoiceStatus status
+        +Int reminderStep
+        +DateTime paidAt
+    }
+    class Transaction {
+        +String reference
+        +Channel channel
+        +ProviderKind provider
+        +String providerRef
+        +TransactionStatus status
+        +String idempotencyKey
+    }
+    class WebhookEvent {
+        +ProviderKind provider
+        +String eventId
+        +Json payload
+    }
+    class OutboundMessage {
+        +String kind
+        +String body
+        +String waLink
+        +MessageStatus status
+    }
+    class Notification {
+        +String type
+        +String title
+        +Boolean read
+    }
+    class AuditLog {
+        +String actor
+        +String action
+        +String entity
+        +Json metadata
+    }
+
+    Merchant "1" --> "1..*" User : emploie
+    User "1" --> "*" RefreshToken : sessions
+    Merchant "1" --> "*" Customer : membres
+    Merchant "1" --> "*" Plan : propose
+    Plan "1" --> "*" Subscription : inscriptions
+    Customer "1" --> "*" Subscription : est inscrit
+    Subscription "1" --> "*" Invoice : échéances
+    Invoice "1" --> "*" Transaction : tentatives
+    Invoice "1" --> "*" OutboundMessage : relances
+    Merchant "1" --> "*" Notification
+    Merchant "1" --> "*" AuditLog
+    Transaction ..> WebhookEvent : confirmée par

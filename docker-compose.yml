@@ -44,6 +44,8 @@ services:
 
   app:
     profiles: ["app"]
+    # En production, l'image publiée par le pipeline (FAYEEKU_IMAGE) ; en local, construite ici
+    image: ${FAYEEKU_IMAGE:-fayeeku:local}
     build: .
     container_name: fayeeku_app
     restart: unless-stopped
@@ -58,8 +60,10 @@ services:
       DATABASE_URL: postgresql://${DB_USER:-fayeeku}:${DB_PASSWORD:-fayeeku_dev}@db:5432/${DB_NAME:-fayeeku}
       REDIS_URL: redis://redis:6379
       API_PORT: "4100"
+      # Adresse publique (liens de paiement) ; à remplacer par le domaine HTTPS en production
+      APP_URL: ${PUBLIC_URL:-http://127.0.0.1:4100}
     ports:
-      - "127.0.0.1:4100:4100"
+      - "127.0.0.1:${APP_PORT:-4100}:4100"
 
 volumes:
   pgdata:

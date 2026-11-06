@@ -1,0 +1,54 @@
+---
+title: Diagramme de cas d'utilisation — Fayeeku
+---
+flowchart LR
+    marchand(["👤 Marchand"])
+    admin(["👤 Administrateur"])
+
+    subgraph S["Système Fayeeku"]
+        direction TB
+        subgraph G1["Compte"]
+            uc1(["S'inscrire / se connecter"])
+            uc8(["Configurer sa clé Wave"])
+        end
+        subgraph G2["Encaissement"]
+            uc2(["Gérer les membres<br/>(ajout, import CSV, désactivation)"])
+            uc3(["Créer un plan de paiement<br/>et inscrire des membres"])
+            uc4(["Partager les liens de paiement"])
+            uc9(["Payer une échéance"])
+            uc10(["Confirmer un paiement<br/>(notification signée)"])
+        end
+        subgraph G3["Suivi et relances"]
+            uc5(["Suivre les échéances<br/>et le tableau de bord"])
+            uc6(["Envoyer les relances WhatsApp"])
+            uc7(["Exporter les rapports"])
+            uc11(["Générer les échéances,<br/>préparer les relances, suspendre"])
+        end
+        subgraph G4["Administration"]
+            uc12(["Superviser les marchands<br/>(suspendre / réactiver)"])
+            uc13(["Déclencher le cycle<br/>(date simulée en démo)"])
+        end
+    end
+
+    membre(["👤 Membre"])
+    wave(["🏦 Wave / simulateur"])
+    horloge(["⏱ Planificateur<br/>(BullMQ, chaque heure)"])
+
+    marchand --- uc1
+    marchand --- uc8
+    marchand --- uc2
+    marchand --- uc3
+    marchand --- uc5
+    marchand --- uc6
+    marchand --- uc7
+    admin --- uc1
+    admin --- uc12
+    admin --- uc13
+
+    uc9 --- membre
+    uc9 --- wave
+    uc10 --- wave
+    uc11 --- horloge
+
+    uc3 -. "« inclut »" .-> uc4
+    uc13 -. "« inclut »" .-> uc11

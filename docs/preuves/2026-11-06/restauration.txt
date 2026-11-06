@@ -1,0 +1,5 @@
+Test de restauration — 2026-11-06 10:57 (sauvegarde fayeeku-20261106-105749.dump)
+Commande : scripts/backup.sh puis scripts/restore.sh <dump> fayeeku_restore
+Comptes (marchands/membres/échéances/transactions/audit) avant : 2/9/29/21/9
+Comptes après restauration : 2/9/29/21/9 — identiques
+Taille de la sauvegarde : 44 Ko ; durée de restauration : 0,77 s

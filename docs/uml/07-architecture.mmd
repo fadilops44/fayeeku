@@ -1,0 +1,36 @@
+---
+title: Architecture logicielle — composants et dépendances
+---
+flowchart TB
+    subgraph front["Interface — React 19 + Vite (navigateur)"]
+        pages["Pages : tableau de bord, membres, abonnements,<br/>paiements, relances, rapports, paramètres, console admin"]
+        pub["Pages publiques : /pay/jeton, /simulateur/id"]
+        hooks["useSession · useMerchantData (contexte partagé)"]
+        client["services/api.ts<br/>jeton en mémoire + renouvellement"]
+        pages --> hooks --> client
+        pub --> client
+    end
+
+    subgraph back["API — Node.js + Express 5 (serveur)"]
+        mw["Intergiciels : helmet, limitation, JSON,<br/>authentification JWT, rôles, erreurs"]
+        routes["Routes : auth · merchant · admin · pay ·<br/>webhooks (corps brut) · simulator · insights"]
+        svc["Services : paiements · cycle de facturation ·<br/>relances · messages · audit"]
+        prov["Fournisseurs (interface commune) :<br/>WaveProvider · SimulatorProvider"]
+        lib["Bibliothèques : calendrier, chiffrement AES-GCM,<br/>signature HMAC, validation zod"]
+        job["Planificateur BullMQ (cycle horaire)"]
+        mw --> routes --> svc --> prov
+        svc --> lib
+        job --> svc
+    end
+
+    db[("PostgreSQL 16<br/>Prisma 6")]
+    redis[("Redis 7<br/>file BullMQ")]
+    wave[["API Wave Checkout"]]
+    gemini[["API Gemini"]]
+
+    client -- "HTTPS /api (JSON)" --> mw
+    svc --> db
+    job --> redis
+    prov --> wave
+    routes --> gemini
+    wave -- "webhooks signés" --> routes

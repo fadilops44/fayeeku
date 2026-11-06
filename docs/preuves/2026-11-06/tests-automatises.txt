@@ -1,0 +1,48 @@
+
+ RUN  v5.1.0 /Users/mac/Downloads/fayékou-saas-fintech-2
+
+ ✓ server/tests/integration/api.test.ts > Authentification (EF-01, ENF-SEC-01) > inscription, connexion, renouvellement avec rotation, déconnexion 562ms
+ ✓ server/tests/integration/api.test.ts > Authentification (EF-01, ENF-SEC-01) > refuse un email déjà utilisé et un mot de passe trop court 286ms
+ ✓ server/tests/integration/api.test.ts > Authentification (EF-01, ENF-SEC-01) > mot de passe stocké haché 288ms
+ ✓ server/tests/integration/api.test.ts > Cloisonnement des marchands (ENF-SEC-02) > un marchand ne peut ni lire ni modifier les données d’un autre 619ms
+ ✓ server/tests/integration/api.test.ts > Cloisonnement des marchands (ENF-SEC-02) > routes protégées : sans jeton 401, marchand sur route admin 403 294ms
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > lien public → session → notification signée → échéance payée 346ms
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > une notification rejouée n’est appliquée qu’une fois (idempotence) 315ms
+stderr | server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > refuse une signature invalide, un montant différent ou un autre fournisseur
+[webhook:simulator] signature refusée (mismatch) depuis 127.0.0.1
+
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > refuse une signature invalide, un montant différent ou un autre fournisseur 333ms
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > deux clics sur « Payer » réutilisent la même session 323ms
+ ✓ server/tests/integration/api.test.ts > Cycle de facturation (EF-07, EF-08) > relances puis suspension, et réactivation après paiement 349ms
+ ✓ server/tests/integration/api.test.ts > Cycle de facturation (EF-07, EF-08) > un plan mis en pause ne facture pas les périodes de la pause 321ms
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > accepte une signature valide 1ms
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse un corps modifié 0ms
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse une signature faite avec un autre secret 0ms
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse une notification de plus de 5 minutes (rejeu) 0ms
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > accepte plusieurs v1 pendant un changement de secret 0ms
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse un en-tête absent ou mal formé 0ms
+ ✓ server/tests/unit/security.test.ts > Chiffrement des clés Wave (ENF-SEC-04) > chiffre puis déchiffre 0ms
+ ✓ server/tests/unit/security.test.ts > Chiffrement des clés Wave (ENF-SEC-04) > deux chiffrements du même secret diffèrent (vecteur aléatoire) 0ms
+ ✓ server/tests/unit/security.test.ts > Chiffrement des clés Wave (ENF-SEC-04) > détecte une donnée altérée 0ms
+ ✓ server/tests/unit/security.test.ts > Liens WhatsApp (EF-07) > normalise les numéros sénégalais 0ms
+ ✓ server/tests/unit/security.test.ts > Liens WhatsApp (EF-07) > encode le message dans le lien 0ms
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > mensuel : un abonnement du 31 janvier tombe en fin de mois puis revient au 31 1ms
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > mensuel : année bissextile 0ms
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > trimestriel et annuel 0ms
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > quotidien, hebdomadaire et personnalisé 0ms
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > paiement unique : une seule échéance 0ms
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > date de fin : plus d’échéance au-delà 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > rien avant J-2 1ms
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > enchaîne J-2, J-1, J0 puis les trois relances 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > ne renvoie pas deux fois la même étape 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > après une interruption, n’envoie que la dernière étape échue 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > pas de suspension avant J+3 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > pas de suspension tant que la dernière relance n’est pas partie 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > pas de suspension moins de 24 h après la dernière relance 0ms
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > suspension à J+3 quand toutes les relances sont parties depuis 24 h 0ms
+
+ Test Files  4 passed (4)
+      Tests  36 passed (36)
+   Start at  11:00:16
+   Duration  5.45s (tests 92%, import 5%, transform 2%)
+

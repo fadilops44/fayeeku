@@ -1,0 +1,31 @@
+---
+title: Diagramme de déploiement — architecture cible (production)
+---
+flowchart LR
+    dev(["💻 Poste développeur"])
+    subgraph gh["GitHub"]
+        repo["Dépôt Git"]
+        ci["GitHub Actions<br/>qualité · e2e · image · déploiement"]
+        ghcr[("GHCR<br/>images versionnées par commit")]
+        repo --> ci --> ghcr
+    end
+    subgraph vps["Serveur Linux (VPS) — Docker Compose"]
+        proxy["Reverse proxy HTTPS<br/>(Caddy / Nginx, Let's Encrypt)"]
+        app["Conteneur app<br/>API + interface (port 4100)"]
+        db[("Conteneur PostgreSQL<br/>volume pgdata")]
+        redis[("Conteneur Redis<br/>volume redisdata")]
+        backup["Sauvegarde quotidienne<br/>pg_dump (scripts/backup.sh)"]
+        proxy --> app
+        app --> db
+        app --> redis
+        backup --> db
+    end
+    users(["🌍 Marchands, membres,<br/>administrateur"])
+    wave[["API Wave"]]
+
+    dev -- "git push" --> repo
+    ci -- "SSH + approbation humaine" --> vps
+    ghcr -- "docker pull" --> app
+    users -- "HTTPS 443" --> proxy
+    app -- "HTTPS sortant" --> wave
+    wave -- "webhooks HTTPS" --> proxy
