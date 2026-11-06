@@ -11,6 +11,7 @@ import { authRouter } from './routes/auth';
 import { insightsRouter } from './routes/insights';
 import { merchantRouter } from './routes/merchant';
 import { payRouter } from './routes/pay';
+import { receiptsRouter } from './routes/receipts';
 import { simulatorRouter } from './routes/simulator';
 import { webhookRouter } from './routes/webhooks';
 
@@ -54,6 +55,7 @@ export function createApp() {
   app.use('/api/merchant', merchantRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/pay', payRouter);
+  app.use('/api/receipts', receiptsRouter);
   app.use('/api/simulator', simulatorRouter);
   app.use('/api/insights', insightsRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Route inconnue', code: 'not_found' }));

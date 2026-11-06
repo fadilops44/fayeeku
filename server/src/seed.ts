@@ -75,11 +75,12 @@ async function main() {
     customers.push(await prisma.customer.create({ data: { merchantId: merchant.id, name, phone, createdAt: new Date(Date.now() - 100 * DAY) } }));
   }
 
-  // Plan mensuel commencé il y a 2 mois et 1 jour : deux mois payés, et une 3e échéance tombée hier
+  // Plan mensuel commencé il y a 2 mois et 1 jour : deux mois payés, et une 3e échéance tombée hier.
+  // Il autorise le paiement en plusieurs fois (frais de formation).
   const now = new Date();
   const anchor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, now.getUTCDate() - 1, 9));
   const plan = await prisma.plan.create({
-    data: { merchantId: merchant.id, title: 'Frais de formation mensuels', amount: 25_000, frequency: 'monthly', channel: 'wave', startDate: anchor },
+    data: { merchantId: merchant.id, title: 'Frais de formation mensuels', amount: 25_000, frequency: 'monthly', channel: 'wave', allowInstallments: true, startDate: anchor },
   });
   // Plan trimestriel dont la première échéance tombe demain (rappels J-2/J-1), payé par Orange Money
   const anchorQ = at9(new Date(now.getTime() + DAY));
@@ -103,6 +104,7 @@ async function main() {
       const late = isLast && (i === 5 || i === 6); // échéance d'hier non payée : relances en cours
       const suspended = i === 7 && n >= 1; // impayé le mois dernier malgré les relances
       const failed = suspended && n === 1;
+      const partial = late && i === 6; // a déjà versé 10 000 FCFA sur 25 000
       const invoice = await prisma.invoice.create({
         data: {
           reference: humanReference('ECH', dueAt),
@@ -112,6 +114,7 @@ async function main() {
           amount: plan.amount,
           dueAt,
           status: failed ? 'FAILED' : suspended || late ? 'PENDING' : 'PAID',
+          amountPaid: suspended || late ? (partial ? 10_000 : 0) : plan.amount,
           // Relances déjà passées : J-2, J-1, J0 pour un retard d'hier ; toutes pour l'impayé
           reminderStep: late ? 3 : failed ? 6 : 0,
           lastReminderAt: late ? dueAt : failed ? new Date(dueAt.getTime() + 2 * DAY) : null,
@@ -120,23 +123,46 @@ async function main() {
         },
       });
       if (invoice.status === 'PAID') {
-        const channel = i % 4 === 3 ? 'om' : 'wave';
+        // Un membre règle en espèces au secrétariat ; les autres par Wave ou Orange Money
+        const cash = i === 2;
+        const channel = cash ? 'cash' : i % 4 === 3 ? 'om' : 'wave';
         await prisma.transaction.create({
           data: {
-            reference: humanReference('PAY', invoice.paidAt!),
+            reference: humanReference(cash ? 'CASH' : 'PAY', invoice.paidAt!),
             merchantId: merchant.id,
             invoiceId: invoice.id,
             amount: invoice.amount,
             channel,
-            provider: 'simulator',
-            providerRef: `sim-seed-${randomToken(6)}`,
+            provider: cash ? 'manual' : 'simulator',
+            providerRef: cash ? null : `sim-seed-${randomToken(6)}`,
+            recordedBy: cash ? 'Aminata Gueye' : null,
             status: 'SUCCESS',
             idempotencyKey: `${invoice.id}:1`,
+            receiptToken: randomToken(16),
             completedAt: invoice.paidAt,
             createdAt: invoice.paidAt!,
           },
         });
         paidCount++;
+      }
+      if (partial) {
+        const at = new Date(dueAt.getTime() - DAY);
+        await prisma.transaction.create({
+          data: {
+            reference: humanReference('PAY', at),
+            merchantId: merchant.id,
+            invoiceId: invoice.id,
+            amount: 10_000,
+            channel: 'wave',
+            provider: 'simulator',
+            providerRef: `sim-seed-${randomToken(6)}`,
+            status: 'SUCCESS',
+            idempotencyKey: `${invoice.id}:1`,
+            receiptToken: randomToken(16),
+            completedAt: at,
+            createdAt: at,
+          },
+        });
       }
     }
     await prisma.subscription.update({

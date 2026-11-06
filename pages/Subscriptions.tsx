@@ -25,6 +25,7 @@ const emptyForm = () => ({
   intervalUnit: IntervalUnit.MONTH,
   intervalValue: '1',
   channel: 'wave' as 'wave' | 'om',
+  allowInstallments: false,
 });
 
 export const Subscriptions: React.FC = () => {
@@ -72,7 +73,7 @@ export const Subscriptions: React.FC = () => {
 
   const openEditModal = (plan: Subscription) => {
     setEditing(plan);
-    setFormData({ ...emptyForm(), title: plan.title, amount: String(plan.amount), frequency: plan.frequency, channel: plan.channel });
+    setFormData({ ...emptyForm(), title: plan.title, amount: String(plan.amount), frequency: plan.frequency, channel: plan.channel, allowInstallments: !!plan.allowInstallments });
     setSelectedCustomerIds([]);
     setFormError(null);
     setIsModalOpen(true);
@@ -94,6 +95,7 @@ export const Subscriptions: React.FC = () => {
           title: formData.title,
           amount: parseInt(formData.amount, 10),
           channel: formData.channel,
+          allowInstallments: formData.allowInstallments,
           customerIds: selectedCustomerIds.length ? selectedCustomerIds : undefined,
         });
         setIsModalOpen(false);
@@ -107,6 +109,7 @@ export const Subscriptions: React.FC = () => {
           intervalUnit: formData.frequency === Frequency.CUSTOM ? formData.intervalUnit : undefined,
           intervalValue: formData.frequency === Frequency.CUSTOM ? parseInt(formData.intervalValue, 10) : undefined,
           channel: formData.channel,
+          allowInstallments: formData.allowInstallments,
           startDate: formData.startDate || undefined,
           endDate: formData.endDate || undefined,
           customerIds: selectedCustomerIds,
@@ -202,6 +205,12 @@ export const Subscriptions: React.FC = () => {
                 <span>Fréquence</span>
                 <span className="text-slate-900">{FREQUENCY_LABEL[item.frequency] ?? item.frequency}</span>
               </div>
+              {item.allowInstallments && (
+                <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  <span>Paiement</span>
+                  <span className="text-emerald-600">En plusieurs fois</span>
+                </div>
+              )}
               <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-400">
                 <span>Prochaine échéance</span>
                 <span className="text-blue-600 font-black">{item.nextBillingDate ? new Date(item.nextBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
@@ -420,6 +429,19 @@ export const Subscriptions: React.FC = () => {
                     </div>
                     <p className="text-[11px] text-slate-400 ml-1">Le membre peut toujours choisir l'autre moyen sur sa page de paiement.</p>
                   </div>
+
+                  <label className="md:col-span-2 flex items-start gap-4 p-5 rounded-2xl bg-slate-50 border border-slate-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.allowInstallments}
+                      onChange={(e) => setFormData({ ...formData, allowInstallments: e.target.checked })}
+                      className="mt-1 w-5 h-5 accent-slate-900"
+                    />
+                    <span>
+                      <span className="block text-sm font-black text-slate-900">Autoriser le paiement en plusieurs fois</span>
+                      <span className="block text-[11px] text-slate-400 mt-1">Le membre choisit le montant de chaque versement (1 000 FCFA minimum). Les relances portent sur le reste à payer et l’inscription n’est réactivée qu’une fois l’échéance soldée.</span>
+                    </span>
+                  </label>
                 </div>
               </div>
 

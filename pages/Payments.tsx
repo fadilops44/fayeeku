@@ -1,10 +1,10 @@
 
 import React, { useState } from 'react';
-import { StatCard, Button, Badge, ConfirmationModal, Toast, Pagination, cn } from '../components/ui';
+import { StatCard, Button, Badge, ConfirmationModal, Toast, Pagination, Input, cn } from '../components/ui';
 import { usePagination } from '../hooks/usePagination';
-import { PaymentStatus } from '../types';
+import { PaymentStatus, Transaction } from '../types';
 
-import { useMerchantData } from '../hooks/useMerchantData';
+import { CashPayment, useMerchantData } from '../hooks/useMerchantData';
 import { errorMessage } from '../services/api';
 
 // Ouvre l'onglet WhatsApp au moment du clic (sinon le navigateur bloque la fenêtre),
@@ -21,11 +21,20 @@ export async function openWhatsApp(prepare: () => Promise<string>) {
     }
 }
 
-const statusLabel = (tx: { status: string; overdue?: boolean }) =>
-    tx.status === 'SUCCESS' ? 'Payé' : tx.status === 'FAILED' ? 'Impayé' : tx.overdue ? 'En retard' : 'À venir';
+const statusLabel = (tx: Transaction) =>
+    tx.status === 'SUCCESS' ? 'Payé' : tx.status === 'FAILED' ? 'Impayé' : tx.amountPaid > 0 ? 'Partiel' : tx.overdue ? 'En retard' : 'À venir';
+
+const CHANNEL_LABEL = { wave: 'Wave', om: 'Orange Money', cash: 'Espèces' } as const;
+const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
 
 export const Payments: React.FC = () => {
-    const { transactions, relancerPayment } = useMerchantData();
+    const { transactions, relancerPayment, recordCashPayment, markMessageSent } = useMerchantData();
+    // Encaissement en espèces : échéance choisie, saisie, puis résultat (reçu à envoyer)
+    const [cashTx, setCashTx] = useState<Transaction | null>(null);
+    const [cashForm, setCashForm] = useState({ amount: '', note: '' });
+    const [cashError, setCashError] = useState<string | null>(null);
+    const [cashSaving, setCashSaving] = useState(false);
+    const [cashResult, setCashResult] = useState<CashPayment | null>(null);
     const [filter, setFilter] = useState<'ALL' | PaymentStatus>('ALL');
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [selectedTx, setSelectedTx] = useState<any>(null);
@@ -35,6 +44,40 @@ export const Payments: React.FC = () => {
 
     const handleRelance = (tx: any) => {
         setSelectedTx(tx);
+    };
+
+    const openCash = (tx: Transaction) => {
+        setCashTx(tx);
+        setCashForm({ amount: String(tx.amount - tx.amountPaid), note: '' });
+        setCashError(null);
+        setCashResult(null);
+    };
+
+    const closeCash = () => {
+        setCashTx(null);
+        setCashResult(null);
+    };
+
+    const submitCash = async () => {
+        if (!cashTx) return;
+        setCashError(null);
+        setCashSaving(true);
+        try {
+            setCashResult(await recordCashPayment(cashTx.id, { amount: Number(cashForm.amount), note: cashForm.note || undefined }));
+        } catch (e) {
+            setCashError(errorMessage(e));
+        } finally {
+            setCashSaving(false);
+        }
+    };
+
+    const sendReceipt = () => {
+        const msg = cashResult?.receiptMessage;
+        if (!msg) return;
+        window.open(msg.waLink, '_blank', 'noopener');
+        markMessageSent(msg.id).catch(() => undefined);
+        closeCash();
+        setToast({ message: 'Reçu ouvert dans WhatsApp', type: 'success' });
     };
 
     const confirmRelance = async () => {
@@ -94,13 +137,16 @@ export const Payments: React.FC = () => {
                             <tr key={tx.id} className="hover:bg-slate-50/50 transition-colors group">
                                 <td className="px-8 py-6">
                                     <p className="font-black text-slate-900">{tx.customerName}</p>
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{tx.reference} • {tx.description} • {tx.provider === 'om' ? 'Orange Money' : 'Wave'}</p>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{tx.reference} • {tx.description} • {CHANNEL_LABEL[tx.provider]}</p>
                                 </td>
                                 <td className="px-8 py-6">
-                                    <span className="font-black text-slate-900">{tx.amount.toLocaleString('fr-FR')} FCFA</span>
+                                    <span className="font-black text-slate-900">{fcfa(tx.amount)}</span>
+                                    {tx.status !== 'SUCCESS' && tx.amountPaid > 0 && (
+                                        <p className="text-[10px] font-bold text-emerald-600 mt-1">Versé {fcfa(tx.amountPaid)} • reste {fcfa(tx.amount - tx.amountPaid)}</p>
+                                    )}
                                 </td>
                                 <td className="px-8 py-6">
-                                    <Badge variant={tx.status === 'SUCCESS' ? 'success' : tx.status === 'FAILED' ? 'error' : tx.overdue ? 'warning' : 'neutral'}>
+                                    <Badge variant={tx.status === 'SUCCESS' ? 'success' : tx.status === 'FAILED' ? 'error' : tx.amountPaid > 0 ? 'info' : tx.overdue ? 'warning' : 'neutral'}>
                                         {statusLabel(tx)}
                                     </Badge>
                                 </td>
@@ -109,17 +155,35 @@ export const Payments: React.FC = () => {
                                         ? `Payé le ${new Date(tx.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
                                         : `Dû le ${new Date(tx.dueAt ?? tx.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`}
                                 </td>
-                                <td className="px-8 py-6 text-right">
-                                    {(tx.status === 'FAILED' || tx.overdue) && tx.status !== 'SUCCESS' && (
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            className="rounded-xl px-6 py-2 shadow-lg shadow-blue-100"
-                                            onClick={() => handleRelance(tx)}
-                                        >
-                                            Relancer
-                                        </Button>
-                                    )}
+                                <td className="px-8 py-6">
+                                    <div className="flex items-center justify-end gap-2 flex-wrap">
+                                        {tx.receipts[0]?.token && (
+                                            <a
+                                                href={`/recu/${tx.receipts[0].token}`}
+                                                target="_blank"
+                                                rel="noopener"
+                                                title={tx.receipts.length > 1 ? `${tx.receipts.length} versements : dernier reçu` : 'Voir le reçu'}
+                                                className="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 px-3 py-2"
+                                            >
+                                                Reçu{tx.receipts.length > 1 ? ` (${tx.receipts.length})` : ''}
+                                            </a>
+                                        )}
+                                        {tx.status !== 'SUCCESS' && (
+                                            <Button variant="outline" size="sm" className="rounded-xl px-4 py-2" onClick={() => openCash(tx)}>
+                                                Encaisser
+                                            </Button>
+                                        )}
+                                        {(tx.status === 'FAILED' || tx.overdue) && tx.status !== 'SUCCESS' && (
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                className="rounded-xl px-6 py-2 shadow-lg shadow-blue-100"
+                                                onClick={() => handleRelance(tx)}
+                                            >
+                                                Relancer
+                                            </Button>
+                                        )}
+                                    </div>
                                 </td>
                             </tr>
                         ))}
@@ -128,12 +192,59 @@ export const Payments: React.FC = () => {
                 <Pagination {...pagination} className="border-t border-slate-50 px-8" />
             </div>
 
+            {cashTx && (
+                <div className="fixed inset-0 z-[300] flex items-center justify-center p-6 animate-in fade-in duration-300">
+                    <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-md" onClick={closeCash} />
+                    <div className="bg-white w-full max-w-md rounded-[3rem] shadow-2xl relative z-10 overflow-hidden border border-slate-100">
+                        {!cashResult ? (
+                            <>
+                                <div className="p-10 pb-6 space-y-2">
+                                    <h3 className="text-2xl font-black text-slate-900 tracking-tight">Paiement en espèces</h3>
+                                    <p className="text-sm text-slate-500 font-bold">
+                                        {cashTx.customerName} • {cashTx.description}<br />
+                                        Reste à payer : <span className="text-slate-900">{fcfa(cashTx.amount - cashTx.amountPaid)}</span>
+                                    </p>
+                                </div>
+                                <div className="px-10 space-y-4">
+                                    <Input label="Montant reçu (FCFA)" type="number" inputMode="numeric" min={1} max={cashTx.amount - cashTx.amountPaid} value={cashForm.amount} onChange={(e) => setCashForm({ ...cashForm, amount: e.target.value })} />
+                                    <Input label="Commentaire (facultatif)" placeholder="ex. remis au secrétariat" maxLength={200} value={cashForm.note} onChange={(e) => setCashForm({ ...cashForm, note: e.target.value })} />
+                                    <p className="text-[11px] text-slate-400">Un montant inférieur au reste enregistre un versement partiel ; un reçu est créé pour chaque versement.</p>
+                                    {cashError && <p className="text-sm font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-2xl px-4 py-3">{cashError}</p>}
+                                </div>
+                                <div className="p-8 flex flex-col gap-3">
+                                    <Button className="w-full py-5 rounded-2xl" isLoading={cashSaving} onClick={submitCash}>Enregistrer le paiement</Button>
+                                    <Button variant="ghost" className="w-full py-4 rounded-2xl text-slate-400" onClick={closeCash}>Annuler</Button>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="p-10 flex flex-col items-center text-center bg-emerald-50">
+                                    <div className="w-20 h-20 rounded-[1.5rem] flex items-center justify-center text-white text-3xl mb-6 shadow-xl bg-emerald-500">✓</div>
+                                    <h3 className="text-2xl font-black text-slate-900 tracking-tight">Paiement enregistré</h3>
+                                    <p className="text-slate-500 mt-4 text-sm font-bold leading-relaxed">
+                                        {cashResult.fullyPaid ? 'L’échéance est entièrement réglée.' : `Reste à payer : ${fcfa(cashResult.remaining)}.`}<br />
+                                        Reçu {cashResult.reference}
+                                    </p>
+                                </div>
+                                <div className="p-8 flex flex-col gap-3">
+                                    {cashResult.receiptMessage && (
+                                        <Button variant="secondary" className="w-full py-5 rounded-2xl" onClick={sendReceipt}>Envoyer le reçu sur WhatsApp</Button>
+                                    )}
+                                    <a href={cashResult.receiptUrl} target="_blank" rel="noopener" className="w-full py-4 rounded-2xl text-center text-sm font-black text-slate-700 bg-slate-50 hover:bg-slate-100">Voir le reçu</a>
+                                    <Button variant="ghost" className="w-full py-4 rounded-2xl text-slate-400" onClick={closeCash}>Fermer</Button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
+
             <ConfirmationModal
                 isOpen={!!selectedTx}
                 onClose={() => setSelectedTx(null)}
                 onConfirm={confirmRelance}
                 title="Relancer le Paiement ?"
-                message={`Un message WhatsApp avec le lien de paiement de ${selectedTx?.customerName} (${selectedTx?.amount.toLocaleString('fr-FR')} FCFA) va s'ouvrir : il vous restera à l'envoyer.`}
+                message={`Un message WhatsApp avec le lien de paiement de ${selectedTx?.customerName} (${selectedTx ? fcfa(selectedTx.amount - selectedTx.amountPaid) : ""}) va s'ouvrir : il vous restera à l'envoyer.`}
                 confirmLabel="Ouvrir WhatsApp"
                 variant="info"
             />

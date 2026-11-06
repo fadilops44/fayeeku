@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma';
 import { merchantIdOf, requireAuth, requireRole } from '../middlewares/auth';
 import { audit, notify } from '../services/audit';
 import { generateInvoices } from '../services/billing';
+import { recordCashPayment } from '../services/payments';
 import { nextBillingDate } from '../lib/schedule';
 import { buildMessage, contextFromInvoice, invoiceContextInclude, payLink, waLink } from '../services/messages';
 
@@ -46,7 +47,7 @@ merchantRouter.get('/overview', async (req, res) => {
       include: {
         customer: { select: { name: true } },
         subscription: { select: { plan: { select: { title: true, channel: true } } } },
-        transactions: { where: { status: 'SUCCESS' }, select: { channel: true, reference: true }, take: 1 },
+        transactions: { where: { status: 'SUCCESS' }, orderBy: { completedAt: 'desc' }, select: { channel: true, reference: true, amount: true, receiptToken: true, completedAt: true } },
       },
     }),
     prisma.notification.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' }, take: 50 }),
@@ -99,6 +100,7 @@ merchantRouter.get('/overview', async (req, res) => {
         status: p.status,
         nextBillingDate: upcoming ? new Date(upcoming).toISOString() : '',
         channel: p.channel,
+        allowInstallments: p.allowInstallments,
         progress: progressByPlan.get(p.id) ?? 0,
         customerCount: p.subscriptions.filter((s) => s.status !== 'CANCELLED').length,
         suspendedCount: p.subscriptions.filter((s) => s.status === 'SUSPENDED').length,
@@ -115,6 +117,7 @@ merchantRouter.get('/overview', async (req, res) => {
       customerId: inv.customerId,
       customerName: inv.customer.name,
       amount: inv.amount,
+      amountPaid: inv.amountPaid,
       currency: 'XOF',
       status: LEDGER_STATUS[inv.status as keyof typeof LEDGER_STATUS],
       provider: inv.transactions[0]?.channel ?? inv.subscription.plan.channel,
@@ -122,6 +125,8 @@ merchantRouter.get('/overview', async (req, res) => {
       dueAt: inv.dueAt.toISOString(),
       overdue: inv.status !== 'PAID' && inv.dueAt <= now,
       description: inv.subscription.plan.title,
+      // Un reçu par versement réussi (Wave, Orange Money ou espèces), du plus récent au plus ancien
+      receipts: inv.transactions.map((t) => ({ reference: t.reference, amount: t.amount, channel: t.channel, token: t.receiptToken, paidAt: t.completedAt })),
     })),
     notifications: notifications.map((n) => ({
       id: n.id,
@@ -200,6 +205,7 @@ const planSchema = z
     intervalUnit: z.enum(['day', 'week', 'month']).optional().nullable(),
     intervalValue: z.coerce.number().int().min(1).max(365).optional().nullable(),
     channel: z.enum(['wave', 'om']),
+    allowInstallments: z.boolean().optional().default(false),
     startDate: z.union([z.iso.date(), z.literal('')]).optional(),
     endDate: z.union([z.iso.date(), z.literal('')]).optional(),
     customerIds: z.array(z.string()).optional().default([]),
@@ -259,6 +265,7 @@ merchantRouter.post('/plans', async (req, res) => {
       intervalUnit: body.frequency === 'custom' ? body.intervalUnit : null,
       intervalValue: body.frequency === 'custom' ? body.intervalValue : null,
       channel: body.channel,
+      allowInstallments: body.allowInstallments,
       startDate: anchorAt,
       endDate: body.endDate ? new Date(`${body.endDate}T23:59:59Z`) : null,
     },
@@ -280,7 +287,7 @@ merchantRouter.patch('/plans/:id', async (req, res) => {
   if (!existing) throw notFound('Plan');
   // Le montant et le motif changent pour les prochaines échéances ; le calendrier n'est pas modifié
   const body = z
-    .object({ title: planSchema.shape.title, amount: planSchema.shape.amount, channel: planSchema.shape.channel, customerIds: z.array(z.string()).optional() })
+    .object({ title: planSchema.shape.title, amount: planSchema.shape.amount, channel: planSchema.shape.channel, allowInstallments: z.boolean(), customerIds: z.array(z.string()).optional() })
     .partial()
     .parse(req.body);
   const { customerIds, ...data } = body;
@@ -350,6 +357,19 @@ merchantRouter.post('/invoices/remind-overdue', async (req, res) => {
   for (const { id } of overdue) reminders.push(await prepareReminder(a.merchantId, id));
   await audit({ ...a, action: 'REMINDER_BULK', entity: 'Invoice', metadata: { count: reminders.length } });
   res.json({ reminders });
+});
+
+// ---------- Paiement en espèces ----------
+
+const cashSchema = z.object({
+  amount: z.coerce.number().int('Montant entier en FCFA').min(1, 'Montant requis').max(10_000_000, 'Montant trop élevé'),
+  note: z.string().trim().max(200).optional(),
+});
+
+merchantRouter.post('/invoices/:id/cash', async (req, res) => {
+  const a = actor(req);
+  const body = cashSchema.parse(req.body);
+  res.status(201).json(await recordCashPayment(a.merchantId, req.params.id, body, { id: a.userId, name: a.actor }));
 });
 
 // Messages préparés par le cycle automatique, à envoyer depuis WhatsApp

@@ -43,9 +43,19 @@ export interface NewPlan {
   intervalUnit?: string;
   intervalValue?: number;
   channel: 'wave' | 'om';
+  allowInstallments?: boolean;
   startDate?: string;
   endDate?: string;
   customerIds: string[];
+}
+
+// Résultat d'un encaissement en espèces : le reçu WhatsApp est prêt à être envoyé
+export interface CashPayment {
+  reference: string;
+  receiptUrl: string;
+  receiptMessage: { id: string; waLink: string } | null;
+  remaining: number;
+  fullyPaid: boolean;
 }
 
 export interface Reminder {
@@ -98,10 +108,12 @@ function useMerchantDataSource(enabled: boolean) {
       run(() => api<Customer>(`/merchant/customers/${id}`, { method: 'PATCH', body: { name: m.name, phone: m.phone, email: m.email ?? '' } }))(),
     toggleMemberStatus: (id: string) => run(() => api<Customer>(`/merchant/customers/${id}/toggle`, { method: 'POST' }))(),
     addSubscription: (p: NewPlan) => run(() => api<{ plan: any; links: PlanLink[] }>('/merchant/plans', { method: 'POST', body: p }))(),
-    updateSubscription: (id: string, p: { title?: string; amount?: number; channel?: 'wave' | 'om'; customerIds?: string[] }) =>
+    updateSubscription: (id: string, p: { title?: string; amount?: number; channel?: 'wave' | 'om'; allowInstallments?: boolean; customerIds?: string[] }) =>
       run(() => api<{ plan: any; links: PlanLink[] }>(`/merchant/plans/${id}`, { method: 'PATCH', body: p }))(),
     toggleSubscriptionStatus: (id: string) => run(() => api(`/merchant/plans/${id}/toggle`, { method: 'POST' }))(),
     getPlanLinks: (id: string) => api<{ links: PlanLink[] }>(`/merchant/plans/${id}/links`).then((r) => r.links),
+    recordCashPayment: (invoiceId: string, p: { amount: number; note?: string }) =>
+      run(() => api<CashPayment>(`/merchant/invoices/${invoiceId}/cash`, { method: 'POST', body: p }))(),
     relancerPayment: (invoiceId: string) => run(() => api<Reminder>(`/merchant/invoices/${invoiceId}/remind`, { method: 'POST' }))(),
     bulkRelancerPayments: () => run(() => api<{ reminders: Reminder[] }>('/merchant/invoices/remind-overdue', { method: 'POST' }).then((r) => r.reminders))(),
     markMessageSent: (id: string) => run(() => api(`/merchant/messages/${id}/sent`, { method: 'POST' }))(),

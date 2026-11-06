@@ -15,8 +15,9 @@ export function normalizePhone(phone: string): string {
 export const waLink = (phone: string, text: string) => `https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(text)}`;
 
 export const payLink = (payToken: string) => `${env.APP_URL}/pay/${payToken}`;
+export const receiptLink = (receiptToken: string) => `${env.APP_URL}/recu/${receiptToken}`;
 
-const fcfa = (n: number) => `${n.toLocaleString('fr-FR').replace(/ /g, ' ')} FCFA`;
+export const fcfa = (n: number) => `${n.toLocaleString('fr-FR').replace(/ /g, ' ')} FCFA`;
 const day = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 export interface MessageContext {
@@ -26,6 +27,9 @@ export interface MessageContext {
   amount: number;
   dueAt: Date;
   payToken: string;
+  // Reçu : lien du reçu et reste à payer après ce paiement
+  receiptUrl?: string;
+  remaining?: number;
 }
 
 export function buildMessage(kind: string, c: MessageContext): string {
@@ -43,8 +47,11 @@ export function buildMessage(kind: string, c: MessageContext): string {
       return `${hello}\nSauf erreur, votre paiement « ${c.planTitle} » de ${fcfa(c.amount)} (échéance du ${day(c.dueAt)}) n'est pas encore reçu par ${c.businessName}.\nVous pouvez régler ici : ${link}`;
     case 'SUSPENSION':
       return `${hello}\nFaute de paiement, votre inscription « ${c.planTitle} » chez ${c.businessName} est suspendue. Elle sera réactivée dès le règlement de ${fcfa(c.amount)} : ${link}`;
-    case 'RECU':
-      return `${hello}\n${c.businessName} confirme la réception de votre paiement de ${fcfa(c.amount)} (« ${c.planTitle} »). Merci 🙏`;
+    case 'RECU': {
+      const balance = c.remaining ? `Reste à payer : ${fcfa(c.remaining)} (${link}).` : 'Votre échéance est entièrement réglée.';
+      const receipt = c.receiptUrl ? `\nVotre reçu : ${c.receiptUrl}` : '';
+      return `${hello}\n${c.businessName} confirme la réception de votre paiement de ${fcfa(c.amount)} (« ${c.planTitle} »). ${balance}${receipt}\nMerci 🙏`;
+    }
     case 'BIENVENUE':
       return `${hello}\n${c.businessName} vous a inscrit à « ${c.planTitle} » (${fcfa(c.amount)}). Vos paiements se feront par Wave ou Orange Money via ce lien personnel : ${link}`;
     default:
@@ -61,7 +68,8 @@ export const contextFromInvoice = (inv: InvoiceWithContext): MessageContext => (
   firstName: inv.customer.name.split(' ')[0],
   businessName: inv.merchant.businessName,
   planTitle: inv.subscription.plan.title,
-  amount: inv.amount,
+  // Les rappels portent sur ce qui reste dû (une partie a pu être versée)
+  amount: inv.amount - inv.amountPaid,
   dueAt: inv.dueAt,
   payToken: inv.subscription.payToken,
 });

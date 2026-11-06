@@ -23,13 +23,13 @@ async function registerMerchant(businessName: string, email: string) {
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 // Crée un membre et un plan démarrant aujourd'hui, renvoie le jeton du lien de paiement
-async function memberWithPlan(token: string, amount = 5000) {
+async function memberWithPlan(token: string, amount = 5000, allowInstallments = false) {
   const member = await request(app).post('/api/merchant/customers').set(auth(token)).send({ name: 'Awa Test', phone: '+221 77 000 00 01' });
   expect(member.status).toBe(201);
   const plan = await request(app)
     .post('/api/merchant/plans')
     .set(auth(token))
-    .send({ title: 'Cotisation', amount, frequency: 'monthly', channel: 'wave', customerIds: [member.body.id] });
+    .send({ title: 'Cotisation', amount, frequency: 'monthly', channel: 'wave', allowInstallments, customerIds: [member.body.id] });
   expect(plan.status).toBe(201);
   return { customerId: member.body.id as string, planId: plan.body.plan.id as string, payToken: plan.body.links[0].link.split('/pay/')[1] as string };
 }
@@ -233,6 +233,147 @@ describe('Membres et paramètres (EF-02, EF-12, ENF-SEC-04)', () => {
 });
 
 // Placé en dernier : le compteur de tentatives est partagé par toute l'application de test
+describe('Paiement en espèces (EF-14)', () => {
+  it('versement partiel puis solde : échéance payée, reçus préparés, montant au-delà du reste refusé', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token, 10_000);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+
+    const tooMuch = await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 10_001 });
+    expect(tooMuch.status).toBe(400);
+
+    const first = await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 4000, note: 'guichet' });
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ remaining: 6000, fullyPaid: false });
+    expect(first.body.receiptMessage.waLink).toContain('wa.me/221770000001');
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status).toBe('PENDING');
+
+    const second = await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 6000 });
+    expect(second.body).toMatchObject({ remaining: 0, fullyPaid: true });
+    const paid = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id }, include: { transactions: true } });
+    expect(paid).toMatchObject({ status: 'PAID', amountPaid: 10_000 });
+    expect(paid.transactions.every((t) => t.provider === 'manual' && t.channel === 'cash' && t.recordedBy === 'Gérant Test')).toBe(true);
+    expect(await prisma.outboundMessage.count({ where: { kind: 'RECU' } })).toBe(2);
+    expect(await prisma.auditLog.count({ where: { action: 'CASH_PAYMENT_RECORDED' } })).toBe(2);
+
+    // Échéance soldée : plus rien à encaisser
+    expect((await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 1 })).status).toBe(404);
+  });
+
+  it('un marchand ne peut pas encaisser l’échéance d’un autre', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const b = await registerMerchant('Marchand B', 'b@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    expect((await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(b.token)).send({ amount: 5000 })).status).toBe(404);
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).amountPaid).toBe(0);
+  });
+
+  it('le paiement en espèces de l’impayé réactive une inscription suspendue', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 74 * 3_600_000));
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('SUSPENDED');
+    await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 5000 });
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('ACTIVE');
+  });
+});
+
+describe('Reçus vérifiables (EF-15)', () => {
+  it('chaque paiement réussi a un reçu public, en PDF, sans téléphone ; un faux jeton est refusé', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 7500);
+    const checkout = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' });
+    await signedWebhook(completedEvent(checkout.body.transactionId, 7500));
+
+    const poll = await request(app).get(`/api/pay/${payToken}/transactions/${checkout.body.transactionId}`);
+    expect(poll.body.receiptToken).toMatch(/^[\w-]{22}$/);
+
+    const receipt = await request(app).get(`/api/receipts/${poll.body.receiptToken}`);
+    expect(receipt.status).toBe(200);
+    expect(receipt.body).toMatchObject({ amount: 7500, channelLabel: 'Wave', simulated: true, customerName: 'Awa T.', remainingAfter: 0 });
+    expect(JSON.stringify(receipt.body)).not.toContain('77 000');
+
+    const pdf = await request(app)
+      .get(`/api/receipts/${poll.body.receiptToken}/pdf`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+
+    // Le message WhatsApp de reçu contient le lien vérifiable
+    const message = await prisma.outboundMessage.findFirstOrThrow({ where: { kind: 'RECU' } });
+    expect(message.body).toContain(`/recu/${poll.body.receiptToken}`);
+
+    expect((await request(app).get('/api/receipts/jeton-invente-0000000')).status).toBe(404);
+  });
+
+  it('une tentative en attente n’a pas de reçu', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token);
+    const checkout = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' });
+    expect((await prisma.transaction.findUniqueOrThrow({ where: { id: checkout.body.transactionId } })).receiptToken).toBeNull();
+  });
+});
+
+describe('Paiement en plusieurs fois (EF-16)', () => {
+  it('versements libres au-dessus du minimum, échéance payée quand le total est atteint', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 25_000, true);
+
+    expect((await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 500 })).status).toBe(400); // sous le minimum
+    expect((await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 30_000 })).status).toBe(400); // au-delà du reste
+
+    const first = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 10_000 });
+    expect(first.status).toBe(200);
+    await signedWebhook(completedEvent(first.body.transactionId, 10_000));
+
+    const page = await request(app).get(`/api/pay/${payToken}`);
+    expect(page.body.invoice).toMatchObject({ amount: 25_000, amountPaid: 10_000, remaining: 15_000, status: 'PENDING' });
+
+    // Les relances portent sur le reste à payer
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    const reminder = await request(app).post(`/api/merchant/invoices/${invoice.id}/remind`).set(auth(a.token));
+    expect(decodeURIComponent(reminder.body.waLink)).toMatch(/15\s000 FCFA/);
+
+    const rest = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'om' });
+    await signedWebhook(completedEvent(rest.body.transactionId, 15_000));
+    expect(await prisma.invoice.findFirstOrThrow()).toMatchObject({ status: 'PAID', amountPaid: 25_000 });
+  });
+
+  it('sans l’option, un montant partiel est refusé', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 25_000);
+    const res = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 10_000 });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Ce paiement doit être réglé en une seule fois.');
+  });
+
+  it('un versement partiel ne lève pas la suspension tant que l’échéance n’est pas soldée', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 20_000, true);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 74 * 3_600_000));
+
+    const part = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 5000 });
+    await signedWebhook(completedEvent(part.body.transactionId, 5000));
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('SUSPENDED');
+
+    const rest = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' });
+    await signedWebhook(completedEvent(rest.body.transactionId, 15_000));
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('ACTIVE');
+  });
+});
+
+// En dernier : le limiteur de connexion, une fois déclenché, bloquerait les tests suivants
 describe('Limitation des tentatives de connexion (ENF-SEC-05)', () => {
   it('bloque après 10 échecs, sans compter les connexions réussies', async () => {
     await registerMerchant('Marchand A', 'a@test.sn');

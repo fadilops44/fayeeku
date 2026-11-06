@@ -1,16 +1,21 @@
 import { Prisma, type Channel, type PaymentProviderKind } from '@prisma/client';
 import { env } from '../config/env';
-import { HttpError, notFound } from '../lib/errors';
-import { humanReference } from '../lib/crypto';
+import { HttpError, badRequest, notFound } from '../lib/errors';
+import { humanReference, randomToken } from '../lib/crypto';
 import { prisma } from '../lib/prisma';
 import { resolveProvider } from '../payments';
 import type { PaymentEvent } from '../payments/provider';
 import { audit, notify } from './audit';
-import { buildMessage, contextFromInvoice, invoiceContextInclude, waLink } from './messages';
+import { buildMessage, contextFromInvoice, fcfa, invoiceContextInclude, receiptLink, waLink } from './messages';
 
 // Une session Wave expire après 30 minutes : au-delà de 25, on en recrée une plutôt que de
 // renvoyer le client vers une session sur le point d'expirer.
 const REUSE_SESSION_MINUTES = 25;
+
+// Plus petit versement accepté quand le plan autorise le paiement en plusieurs fois
+export const MIN_INSTALLMENT = 1000;
+
+type Db = Prisma.TransactionClient;
 
 // Échéance à régler en priorité pour une inscription : la plus ancienne non payée
 export const openInvoiceFor = (subscriptionId: string) =>
@@ -19,8 +24,10 @@ export const openInvoiceFor = (subscriptionId: string) =>
     orderBy: { dueAt: 'asc' },
   });
 
-// Démarre un paiement depuis le lien public /pay/<payToken>
-export async function startCheckout(payToken: string, channel: Channel) {
+// Démarre un paiement depuis le lien public /pay/<payToken>.
+// Sans montant, le membre règle tout le reste dû ; un montant inférieur n'est accepté
+// que si le plan autorise le paiement en plusieurs fois.
+export async function startCheckout(payToken: string, channel: Channel, requestedAmount?: number) {
   const sub = await prisma.subscription.findUnique({ where: { payToken }, include: { plan: { include: { merchant: true } } } });
   if (!sub) throw notFound('Lien de paiement');
   const merchant = sub.plan.merchant;
@@ -29,10 +36,19 @@ export async function startCheckout(payToken: string, channel: Channel) {
   const invoice = await openInvoiceFor(sub.id);
   if (!invoice) throw new HttpError(409, 'Aucun paiement en attente : vous êtes à jour.', 'nothing_due');
 
+  const remaining = invoice.amount - invoice.amountPaid;
+  const amount = requestedAmount ?? remaining;
+  if (amount > remaining) throw badRequest(`Le montant dépasse le reste à payer (${fcfa(remaining)}).`);
+  if (amount < remaining) {
+    if (!sub.plan.allowInstallments) throw badRequest('Ce paiement doit être réglé en une seule fois.');
+    if (amount < MIN_INSTALLMENT) throw badRequest(`Versement minimum : ${fcfa(MIN_INSTALLMENT)}.`);
+  }
+
   const recent = await prisma.transaction.findFirst({
     where: {
       invoiceId: invoice.id,
       channel,
+      amount,
       status: 'PENDING',
       checkoutUrl: { not: null },
       createdAt: { gt: new Date(Date.now() - REUSE_SESSION_MINUTES * 60_000) },
@@ -48,7 +64,7 @@ export async function startCheckout(payToken: string, channel: Channel) {
       reference: humanReference('PAY'),
       merchantId: merchant.id,
       invoiceId: invoice.id,
-      amount: invoice.amount,
+      amount,
       channel,
       provider: provider.kind,
       idempotencyKey: `${invoice.id}:${attempt}`,
@@ -59,13 +75,13 @@ export async function startCheckout(payToken: string, channel: Channel) {
   try {
     const session = await provider.createCheckout({
       transactionId: tx.id,
-      amount: invoice.amount,
+      amount,
       currency: 'XOF',
       successUrl: back,
       errorUrl: `${back}&erreur=1`,
     });
     await prisma.transaction.update({ where: { id: tx.id }, data: { providerRef: session.providerRef, checkoutUrl: session.redirectUrl } });
-    await audit({ merchantId: merchant.id, actor: 'CLIENT', action: 'PAYMENT_STARTED', entity: 'Transaction', entityId: tx.id, metadata: { reference: tx.reference, channel, provider: provider.kind, amount: invoice.amount } });
+    await audit({ merchantId: merchant.id, actor: 'CLIENT', action: 'PAYMENT_STARTED', entity: 'Transaction', entityId: tx.id, metadata: { reference: tx.reference, channel, provider: provider.kind, amount } });
     return { transactionId: tx.id, redirectUrl: session.redirectUrl, simulated: provider.kind === 'simulator' };
   } catch (e) {
     await prisma.transaction.update({ where: { id: tx.id }, data: { status: 'FAILED', failureReason: 'Création de la session refusée par le fournisseur' } });
@@ -111,23 +127,11 @@ export async function applyPaymentEvent(providerKind: PaymentProviderKind, event
       // Paiement réussi
       if (tx.status === 'SUCCESS') return 'ignored';
       const now = new Date();
-      await db.transaction.update({ where: { id: tx.id }, data: { status: 'SUCCESS', completedAt: now, providerRef: tx.providerRef ?? event.providerRef } });
-
-      if (inv.status === 'PAID') {
-        // Le membre a payé deux fois la même échéance (deux sessions ouvertes) : à rembourser
-        await notify(tx.merchantId, { type: 'system', title: 'Paiement en double', message: `${inv.customer.name} a payé deux fois l'échéance ${inv.reference}. Remboursement à prévoir (${tx.reference}).` }, db);
-      } else {
-        await db.invoice.update({ where: { id: inv.id }, data: { status: 'PAID', paidAt: now } });
-        // Réactive une inscription suspendue s'il ne reste plus d'impayé
-        if (inv.subscription.status === 'SUSPENDED') {
-          const stillUnpaid = await db.invoice.count({ where: { subscriptionId: inv.subscriptionId, status: 'FAILED', id: { not: inv.id } } });
-          if (stillUnpaid === 0) await db.subscription.update({ where: { id: inv.subscriptionId }, data: { status: 'ACTIVE' } });
-        }
-        const receipt = buildMessage('RECU', ctx);
-        await db.outboundMessage.create({
-          data: { merchantId: tx.merchantId, customerId: inv.customerId, invoiceId: inv.id, kind: 'RECU', body: receipt, waLink: waLink(inv.customer.phone, receipt) },
-        });
-      }
+      const done = await db.transaction.update({
+        where: { id: tx.id },
+        data: { status: 'SUCCESS', completedAt: now, providerRef: tx.providerRef ?? event.providerRef, receiptToken: randomToken(16) },
+      });
+      await settleInvoice(db, inv.id, done, now);
       await notify(tx.merchantId, { type: 'payment_success', title: 'Paiement reçu', message: `${inv.customer.name} a payé ${tx.amount.toLocaleString('fr-FR')} FCFA via ${tx.channel === 'wave' ? 'Wave' : 'Orange Money'}.` }, db);
       await audit({ merchantId: tx.merchantId, actor: 'WEBHOOK', action: 'PAYMENT_SUCCEEDED', entity: 'Transaction', entityId: tx.id, metadata: { reference: tx.reference, invoice: inv.reference, amount: tx.amount } }, db);
       return 'applied';
@@ -136,4 +140,88 @@ export async function applyPaymentEvent(providerKind: PaymentProviderKind, event
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return 'duplicate';
     throw e;
   }
+}
+
+// Ajoute un paiement réussi à son échéance (dans la transaction SQL `db`).
+// La ligne de l'échéance est verrouillée : deux paiements simultanés ne peuvent pas lire le même
+// « déjà payé ». Quand le total est atteint, l'échéance passe à PAID et une inscription suspendue
+// est réactivée s'il ne lui reste aucun impayé. Un reçu WhatsApp est préparé à chaque versement.
+export async function settleInvoice(
+  db: Db,
+  invoiceId: string,
+  tx: { id: string; amount: number; merchantId: string; reference: string; receiptToken: string | null },
+  now: Date,
+) {
+  await db.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId} FOR UPDATE`;
+  const inv = await db.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: invoiceContextInclude });
+  const wasPaid = inv.status === 'PAID';
+  const amountPaid = inv.amountPaid + tx.amount;
+  const fullyPaid = amountPaid >= inv.amount;
+
+  await db.invoice.update({
+    where: { id: inv.id },
+    data: { amountPaid, ...(fullyPaid && !wasPaid && { status: 'PAID', paidAt: now }) },
+  });
+  if (fullyPaid && !wasPaid && inv.subscription.status === 'SUSPENDED') {
+    const stillUnpaid = await db.invoice.count({ where: { subscriptionId: inv.subscriptionId, status: 'FAILED', id: { not: inv.id } } });
+    if (stillUnpaid === 0) await db.subscription.update({ where: { id: inv.subscriptionId }, data: { status: 'ACTIVE' } });
+  }
+  if (amountPaid > inv.amount) {
+    // Deux sessions payées pour la même échéance, par exemple : le surplus est à rembourser
+    await notify(tx.merchantId, { type: 'system', title: 'Trop-perçu', message: `${inv.customer.name} a versé ${fcfa(amountPaid - inv.amount)} de plus que l'échéance ${inv.reference}. Remboursement à prévoir (${tx.reference}).` }, db);
+  }
+
+  const remaining = Math.max(0, inv.amount - amountPaid);
+  if (!wasPaid) {
+    const body = buildMessage('RECU', {
+      ...contextFromInvoice(inv),
+      amount: tx.amount,
+      remaining,
+      receiptUrl: tx.receiptToken ? receiptLink(tx.receiptToken) : undefined,
+    });
+    await db.outboundMessage.create({
+      data: { merchantId: tx.merchantId, customerId: inv.customerId, invoiceId: inv.id, kind: 'RECU', body, waLink: waLink(inv.customer.phone, body) },
+    });
+  }
+  return { fullyPaid, remaining, customerName: inv.customer.name, planTitle: inv.subscription.plan.title };
+}
+
+// Paiement en espèces remis au guichet et saisi par le marchand. Le montant peut être partiel
+// (c'est le marchand qui encaisse), mais jamais supérieur au reste à payer.
+export async function recordCashPayment(
+  merchantId: string,
+  invoiceId: string,
+  input: { amount: number; note?: string },
+  user: { id: string; name: string },
+) {
+  return prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId} FOR UPDATE`;
+    const inv = await db.invoice.findFirst({ where: { id: invoiceId, merchantId, status: { in: ['PENDING', 'FAILED'] } } });
+    if (!inv) throw notFound('Échéance à encaisser');
+    const remaining = inv.amount - inv.amountPaid;
+    if (input.amount > remaining) throw badRequest(`Le montant dépasse le reste à payer (${fcfa(remaining)}).`);
+
+    const now = new Date();
+    const tx = await db.transaction.create({
+      data: {
+        reference: humanReference('CASH'),
+        merchantId,
+        invoiceId: inv.id,
+        amount: input.amount,
+        channel: 'cash',
+        provider: 'manual',
+        status: 'SUCCESS',
+        completedAt: now,
+        idempotencyKey: `${inv.id}:cash:${randomToken(8)}`,
+        receiptToken: randomToken(16),
+        recordedBy: user.name,
+        note: input.note || null,
+      },
+    });
+    const settled = await settleInvoice(db, inv.id, tx, now);
+    await notify(merchantId, { type: 'payment_success', title: 'Paiement en espèces', message: `${settled.customerName} a payé ${fcfa(tx.amount)} en espèces (saisi par ${user.name}).` }, db);
+    await audit({ merchantId, userId: user.id, actor: user.name, action: 'CASH_PAYMENT_RECORDED', entity: 'Transaction', entityId: tx.id, metadata: { reference: tx.reference, invoice: inv.reference, amount: tx.amount, remaining: settled.remaining } }, db);
+    const receipt = await db.outboundMessage.findFirst({ where: { invoiceId: inv.id, kind: 'RECU' }, orderBy: { createdAt: 'desc' }, select: { id: true, waLink: true } });
+    return { reference: tx.reference, receiptUrl: receiptLink(tx.receiptToken!), receiptMessage: receipt, remaining: settled.remaining, fullyPaid: settled.fullyPaid };
+  });
 }

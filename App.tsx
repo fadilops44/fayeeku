@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Customers } from './pages/Customers';
 import { AdminPanel } from './pages/AdminPanel';
 import { PaymentPage } from './pages/PaymentPage';
+import { ReceiptPage } from './pages/ReceiptPage';
 import { SimulatorPage } from './pages/SimulatorPage';
 import { Settings } from './pages/Settings';
 import { History } from './pages/History';
@@ -217,6 +218,7 @@ const Root: React.FC = () => {
   // Pages publiques, accessibles sans compte
   const path = window.location.pathname;
   if (path.startsWith('/pay/')) return <PaymentPage token={decodeURIComponent(path.slice('/pay/'.length))} />;
+  if (path.startsWith('/recu/')) return <ReceiptPage token={decodeURIComponent(path.slice('/recu/'.length))} />;
   if (path.startsWith('/simulateur/')) return <SimulatorPage transactionId={decodeURIComponent(path.slice('/simulateur/'.length))} />;
 
   if (restoring) return <FullScreenLoader label="Chargement..." />;

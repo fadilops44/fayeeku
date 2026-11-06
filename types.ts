@@ -63,13 +63,25 @@ export interface Transaction {
   customerId: string;
   customerName: string;
   amount: number;
+  // Déjà versé sur cette échéance (paiement en plusieurs fois ou en espèces partiel)
+  amountPaid: number;
   currency: string;
   status: PaymentStatus;
-  provider: 'wave' | 'om';
+  provider: 'wave' | 'om' | 'cash';
   createdAt: string;
   dueAt?: string;
   overdue?: boolean;
   description: string;
+  receipts: Receipt[];
+}
+
+// Reçu d'un versement réussi, consultable sur /recu/<token>
+export interface Receipt {
+  reference: string;
+  amount: number;
+  channel: 'wave' | 'om' | 'cash';
+  token: string | null;
+  paidAt: string;
 }
 
 // Plan de paiement (appelé « abonnement » dans l'interface)
@@ -81,6 +93,7 @@ export interface Subscription {
   status: 'active' | 'paused' | 'cancelled';
   nextBillingDate: string;
   channel: 'wave' | 'om';
+  allowInstallments?: boolean;
   progress: number;
   customerCount?: number;
   suspendedCount?: number;

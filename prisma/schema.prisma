@@ -52,6 +52,7 @@ enum IntervalUnit {
 enum Channel {
   wave
   om
+  cash // espèces remises au guichet, enregistrées par le marchand
 }
 
 enum PlanStatus {
@@ -83,6 +84,7 @@ enum TransactionStatus {
 enum PaymentProviderKind {
   wave
   simulator
+  manual // saisi par le marchand (espèces) : aucun fournisseur, aucune notification
 }
 
 enum MessageStatus {
@@ -91,19 +93,19 @@ enum MessageStatus {
 }
 
 model Merchant {
-  id                     String         @id @default(cuid())
-  businessName           String
-  email                  String
-  phone                  String         @default("")
-  address                String         @default("")
-  website                String         @default("")
-  logo                   String         @default("")
-  status                 MerchantStatus @default(ACTIVE)
+  id                   String         @id @default(cuid())
+  businessName         String
+  email                String
+  phone                String         @default("")
+  address              String         @default("")
+  website              String         @default("")
+  logo                 String         @default("")
+  status               MerchantStatus @default(ACTIVE)
   // Clés Wave du marchand, chiffrées (AES-256-GCM) ; jamais renvoyées à l'interface
-  waveApiKeyEnc          String?
-  waveWebhookSecretEnc   String?
-  createdAt              DateTime       @default(now())
-  updatedAt              DateTime       @updatedAt
+  waveApiKeyEnc        String?
+  waveWebhookSecretEnc String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 
   users         User[]
   customers     Customer[]
@@ -116,14 +118,14 @@ model Merchant {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
   name         String
   role         Role
   merchantId   String?
   merchant     Merchant? @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
   lastLoginAt  DateTime?
 
   refreshTokens RefreshToken[]
@@ -160,21 +162,23 @@ model Customer {
 }
 
 model Plan {
-  id            String        @id @default(cuid())
-  merchantId    String
-  merchant      Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  title         String
-  amount        Int // en francs CFA (XOF n'a pas de centimes)
-  frequency     Frequency
+  id                String        @id @default(cuid())
+  merchantId        String
+  merchant          Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  title             String
+  amount            Int // en francs CFA (XOF n'a pas de centimes)
+  frequency         Frequency
   // Utilisés seulement quand frequency = custom (ex. tous les 2 mois)
-  intervalUnit  IntervalUnit?
-  intervalValue Int?
-  channel       Channel
-  status        PlanStatus    @default(active)
-  startDate     DateTime
-  endDate       DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  intervalUnit      IntervalUnit?
+  intervalValue     Int?
+  channel           Channel
+  // Le membre peut régler une échéance en plusieurs versements (ex. frais de scolarité)
+  allowInstallments Boolean       @default(false)
+  status            PlanStatus    @default(active)
+  startDate         DateTime
+  endDate           DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   subscriptions Subscription[]
 
@@ -214,6 +218,8 @@ model Invoice {
   customerId     String
   customer       Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
   amount         Int
+  // Somme des paiements réussis : l'échéance passe à PAID quand elle atteint amount
+  amountPaid     Int           @default(0)
   dueAt          DateTime
   status         InvoiceStatus @default(PENDING)
   // Nombre d'étapes de relance déjà passées (voir server/src/services/reminders.ts)
@@ -250,6 +256,11 @@ model Transaction {
   failureReason  String?
   // invoiceId + numéro de tentative : empêche de créer deux fois la même tentative
   idempotencyKey String              @unique
+  // Jeton aléatoire du reçu public /recu/<receiptToken>, créé quand le paiement réussit
+  receiptToken   String?             @unique
+  // Paiement en espèces : utilisateur qui l'a saisi et commentaire éventuel
+  recordedBy     String?
+  note           String?
   completedAt    DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
@@ -264,7 +275,7 @@ model WebhookEvent {
   eventId    String
   type       String
   payload    Json
-  receivedAt DateTime @default(now())
+  receivedAt DateTime            @default(now())
 
   @@id([provider, eventId])
 }

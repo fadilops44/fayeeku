@@ -121,7 +121,7 @@ export const Badge: React.FC<BadgeProps> = ({ children, variant = 'neutral' }) =
     };
 
     return (
-        <span className={cn('px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-widest border', styles[variant])}>
+        <span className={cn('px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-widest border whitespace-nowrap', styles[variant])}>
             {children}
         </span>
     );

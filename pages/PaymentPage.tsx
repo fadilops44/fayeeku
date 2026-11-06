@@ -9,10 +9,10 @@ import { api, errorMessage } from '../services/api';
 interface PayInfo {
   merchant: { businessName: string; logo: string };
   customer: { firstName: string };
-  plan: { title: string; frequency: string };
+  plan: { title: string; frequency: string; allowInstallments: boolean; minInstallment: number };
   subscriptionStatus: string;
   active: boolean;
-  invoice: { reference: string; amount: number; dueAt: string; status: 'PENDING' | 'FAILED' } | null;
+  invoice: { reference: string; amount: number; amountPaid: number; remaining: number; dueAt: string; status: 'PENDING' | 'FAILED' } | null;
   providers: { channel: 'wave' | 'om'; simulated: boolean }[];
 }
 
@@ -30,11 +30,14 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
   const [method, setMethod] = useState<'wave' | 'om' | null>(null);
   const [step, setStep] = useState<Step>('loading');
   const [message, setMessage] = useState('');
-  const [receipt, setReceipt] = useState<{ reference: string; amount: number } | null>(null);
+  const [receipt, setReceipt] = useState<{ reference: string; amount: number; receiptToken: string | null } | null>(null);
+  // Montant choisi par le membre quand le plan autorise le paiement en plusieurs fois
+  const [payAmount, setPayAmount] = useState('');
 
   const load = () =>
     api<PayInfo>(`/pay/${encodeURIComponent(token)}`, { auth: false }).then((data) => {
       setInfo(data);
+      setPayAmount(data.invoice ? String(data.invoice.remaining) : '');
       return data;
     });
 
@@ -48,12 +51,13 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
         let tries = 0;
         const poll = async () => {
           try {
-            const tx = await api<{ status: string; reference: string; amount: number; failureReason?: string }>(
+            const tx = await api<{ status: string; reference: string; amount: number; receiptToken: string | null; failureReason?: string }>(
               `/pay/${encodeURIComponent(token)}/transactions/${encodeURIComponent(transactionId)}`,
               { auth: false },
             );
             if (tx.status === 'SUCCESS') {
-              setReceipt({ reference: tx.reference, amount: tx.amount });
+              setReceipt({ reference: tx.reference, amount: tx.amount, receiptToken: tx.receiptToken });
+              await load(); // reste éventuel après un versement partiel
               return setStep('success');
             }
             if (tx.status === 'FAILED') {
@@ -80,7 +84,8 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
     if (!method) return;
     setStep('redirecting');
     try {
-      const res = await api<{ redirectUrl: string }>(`/pay/${encodeURIComponent(token)}/checkout`, { method: 'POST', body: { channel: method }, auth: false });
+      const body = installments ? { channel: method, amount: chosen } : { channel: method };
+      const res = await api<{ redirectUrl: string }>(`/pay/${encodeURIComponent(token)}/checkout`, { method: 'POST', body, auth: false });
       window.location.href = res.redirectUrl;
     } catch (e) {
       setMessage(errorMessage(e));
@@ -95,7 +100,14 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
   };
 
   const simulated = info?.providers.find((p) => p.channel === method)?.simulated ?? info?.providers.every((p) => p.simulated);
-  const amount = receipt?.amount ?? info?.invoice?.amount ?? 0;
+  const remaining = info?.invoice?.remaining ?? 0;
+  const amount = step === 'success' ? receipt?.amount ?? 0 : remaining;
+  const installments = !!info?.plan.allowInstallments && remaining > (info?.plan.minInstallment ?? 0);
+  const chosen = installments ? Math.round(Number(payAmount)) : remaining;
+  const minimum = Math.min(info?.plan.minInstallment ?? 0, remaining);
+  const amountError = installments && (!chosen || chosen < minimum || chosen > remaining)
+    ? `Entre ${fcfa(minimum)} et ${fcfa(remaining)} FCFA`
+    : '';
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6 font-sans selection:bg-blue-100">
@@ -136,6 +148,9 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
                 <p className={`text-xs font-bold pt-1 ${info.invoice.status === 'FAILED' ? 'text-rose-500' : 'text-slate-400'}`}>
                   {info.invoice.status === 'FAILED' ? 'Impayé — échéance du ' : 'Échéance du '}{dateFr(info.invoice.dueAt)}
                 </p>
+              )}
+              {info.invoice && info.invoice.amountPaid > 0 && step === 'selection' && (
+                <p className="text-xs font-bold text-emerald-600 pt-1">Déjà versé : {fcfa(info.invoice.amountPaid)} sur {fcfa(info.invoice.amount)} FCFA</p>
               )}
             </div>
           </div>
@@ -189,6 +204,24 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
 
             {method && (
               <div className="space-y-4 animate-in slide-in-from-bottom-8 duration-700">
+                {installments && (
+                  <div className="space-y-2">
+                    <label htmlFor="payAmount" className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Montant à payer maintenant (FCFA)</label>
+                    <input
+                      id="payAmount"
+                      type="number"
+                      inputMode="numeric"
+                      min={minimum}
+                      max={remaining}
+                      value={payAmount}
+                      onChange={(e) => setPayAmount(e.target.value)}
+                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-black text-lg text-slate-900 outline-none focus:border-slate-300"
+                    />
+                    <p className={`text-[11px] font-bold ${amountError ? 'text-rose-500' : 'text-slate-400'}`}>
+                      {amountError || 'Vous pouvez régler en plusieurs fois : le reste sera à payer plus tard.'}
+                    </p>
+                  </div>
+                )}
                 {simulated && (
                   <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 text-center">
                     Mode démonstration : aucun argent réel ne sera débité.
@@ -196,12 +229,13 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
                 )}
                 <button
                   onClick={handlePay}
-                  className={`w-full py-6 rounded-[2rem] font-black text-lg transition-all shadow-2xl active:scale-[0.98] flex items-center justify-center gap-3 ${method === 'wave'
+                  disabled={!!amountError}
+                  className={`w-full py-6 disabled:opacity-40 disabled:cursor-not-allowed rounded-[2rem] font-black text-lg transition-all shadow-2xl active:scale-[0.98] flex items-center justify-center gap-3 ${method === 'wave'
                       ? 'bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700'
                       : 'bg-orange-500 text-white shadow-orange-200 hover:bg-orange-600'
                     }`}
                 >
-                  Payer {fcfa(info.invoice.amount)} FCFA
+                  Payer {fcfa(chosen || 0)} FCFA
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-5 h-5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                   </svg>
@@ -260,6 +294,27 @@ export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Référence</span>
                 <span className="text-[10px] font-mono font-bold text-slate-500">{receipt.reference}</span>
               </div>
+              {info?.invoice && info.invoice.remaining > 0 && (
+                <>
+                  <div className="w-full h-px bg-slate-200/50"></div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Reste à payer</span>
+                    <span className="text-xs font-black text-amber-600">{fcfa(info.invoice.remaining)} CFA</span>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="space-y-3">
+              {receipt.receiptToken && (
+                <a href={`/recu/${receipt.receiptToken}`} className="block w-full py-5 bg-slate-900 text-white font-black rounded-[2rem] hover:bg-slate-800 transition-all">
+                  Voir mon reçu
+                </a>
+              )}
+              {info?.active && info.invoice && info.invoice.remaining > 0 && (
+                <button onClick={restart} className="w-full py-5 bg-slate-50 text-slate-900 font-black rounded-[2rem] border border-slate-100 hover:bg-slate-100 transition-all">
+                  Payer le reste
+                </button>
+              )}
             </div>
           </div>
         )}
