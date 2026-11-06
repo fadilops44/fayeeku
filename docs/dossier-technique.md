@@ -55,7 +55,7 @@ Diagramme : [classes](uml/export/03-classes.png) ; source : [`prisma/schema.pris
 | Plan | Formule : montant, fréquence, canal | Montant entier en FCFA (pas de centimes) ; option « paiement en plusieurs fois » |
 | Subscription | Inscription d'un membre à un plan | `payToken` unique (128 bits aléatoires) ; un membre une seule fois par plan |
 | Invoice | Échéance d'une période | **Unique (inscription, date)** : génération idempotente ; `amountPaid` cumule les versements |
-| Transaction | Versement (Wave, Orange Money, simulateur ou espèces) | `idempotencyKey` unique ; `providerRef` unique ; `receiptToken` unique (reçu public) ; auteur de la saisie pour les espèces |
+| Transaction | Versement (Wave, Orange Money, simulateur ou espèces) | `idempotencyKey` unique ; `providerRef` unique ; `receiptToken` unique (reçu public) ; auteur de la saisie pour les espèces ; état CANCELLED avec date, auteur et motif (espèces annulées) |
 | WebhookEvent | Notification reçue | **Clé (fournisseur, id d'événement)** : jamais appliquée deux fois |
 | OutboundMessage | Message WhatsApp préparé | Statut « à envoyer » / « envoyé » |
 | Notification, AuditLog | Alertes et journal | Journal en ajout seul |
@@ -92,6 +92,14 @@ réactivation, reçu, notification, audit) : en cas d'erreur, rien n'est écrit 
 5. Paiement en plusieurs fois : autorisé plan par plan ; versement minimum 1 000 FCFA, maximum le reste dû.
    Les espèces peuvent toujours être partielles (c'est le marchand qui encaisse), jamais au-delà du reste.
    Les relances portent sur le reste à payer.
+6. Annulation d'un encaissement en espèces (`cancelCashPayment`) : même verrou sur l'échéance ; le paiement
+   passe à CANCELLED (jamais supprimé) avec date, auteur et motif obligatoire ; `amountPaid` diminue et une
+   échéance soldée redevient à payer (le cycle reprend relances et, si besoin, suspension). Le reçu reste
+   consultable mais affiche « annulé », et un reçu WhatsApp encore en attente est retiré. Un paiement Wave
+   ou Orange Money ne s'annule pas ici : il se rembourse depuis le compte de l'opérateur.
+7. Montants encaissés : tableau de bord, rapports et console d'administration additionnent **chaque
+   versement réussi à sa date** (partiel ou en espèces compris, annulés exclus) ; les montants en retard et à
+   venir sont des restes à payer. La commission prévue (1,5 %) ne porte que sur Wave et Orange Money.
 
 ## 6. Choix techniques
 
@@ -160,7 +168,7 @@ ce que Tailwind déconseille en production. Perspective : compilation de Tailwin
 | Paiement Wave (code) et simulateur | **Wave réel non testé** (pas de compte marchand) ; Orange Money seulement simulé ; pas de remboursement depuis l'interface |
 | Relances préparées, envoi d'un clic | Pas d'envoi entièrement automatique (API WhatsApp Business : perspective) |
 | Suspension et réactivation | — |
-| Paiement en espèces, reçus PDF vérifiables, paiement en plusieurs fois | Indicateurs du tableau de bord et des rapports comptés à l'échéance soldée (un versement partiel n'y apparaît qu'au solde) ; pas d'annulation d'une saisie en espèces depuis l'interface |
+| Paiement en espèces, reçus PDF vérifiables, paiement en plusieurs fois | Annulation limitée aux espèces (pas de remboursement Wave depuis Fayeeku) ; une inscription réactivée par des espèces annulées n'est suspendue de nouveau qu'au prochain cycle |
 | Tableau de bord, rapports, historique, console admin | Indicateurs recalculés à chaque affichage (optimisation à prévoir si le volume grandit) |
 | Tests, Docker, CI/CD, sauvegardes | Pipeline CI écrit mais pas encore exécuté sur GitHub (dépôt non publié) |
 

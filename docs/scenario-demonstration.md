@@ -30,8 +30,9 @@ Durée visée : 8 à 10 minutes. Chaque étape est reliée à une exigence.
 | 12 | « Voir le reçu » → « Télécharger le reçu (PDF) » → **scanner le QR code avec un téléphone** | Le téléphone affiche « Reçu authentique » ; modifier une lettre de l'adresse → « Reçu introuvable » | EF-15 |
 | 13 | Fenêtre « membre » : lien d'un membre du plan mensuel, saisir 5 000 au lieu du total | Paiement en plusieurs fois ; le reste à payer s'affiche après le paiement | EF-16 |
 | 14 | Historique | Toute l'opération est tracée, y compris qui a saisi les espèces | EF-10 |
+| 14 b | (option) Paiements → « Reçus » → « Annuler » un encaissement en espèces, avec un motif | Erreur de saisie corrigée sans rien effacer : reçu « annulé », ligne « Encaissement annulé » dans l'historique | EF-17 |
 | 15 | Déconnexion → connexion admin → Système | Exécuter le cycle à une date **future (J+5)** : relances puis suspensions | EF-08, EF-11 |
-| 16 | (option) Terminal : `npm test` | 48 tests en quelques secondes | ENF-QUAL-01 |
+| 16 | (option) Terminal : `npm test` | 51 tests en quelques secondes | ENF-QUAL-01 |
 
 ## Questions probables du jury et éléments de réponse
 

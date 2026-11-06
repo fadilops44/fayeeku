@@ -38,7 +38,7 @@ Priorités (méthode MoSCoW) : **M** = indispensable, **S** = importante, **C** 
 | EF-06 | À réception de la confirmation du fournisseur, l'échéance est marquée payée, le marchand est notifié et un reçu est préparé. | M | Échéance « payée » ; notification « Paiement reçu » ; reçu WhatsApp préparé ; paiement visible chez le marchand sans recharger (≤ 20 s). |
 | EF-07 | Le système prépare automatiquement des rappels WhatsApp à J-2, J-1, le jour J, puis trois relances (J+6 h, J+1, J+2) ; le marchand les envoie d'un clic. | M | Chaque étape préparée une seule fois ; après une interruption, une seule relance (la plus récente) ; lien wa.me au format international. |
 | EF-08 | Une échéance impayée entraîne la suspension de l'inscription ; un paiement tardif la réactive. | S | Suspension à partir de J+3, et au moins 24 h après la dernière relance ; réactivation dès qu'il n'y a plus d'impayé ; cycle exécuté chaque heure et sans doublon. |
-| EF-09 | Le tableau de bord présente les encaissements, les retards et les membres. | S | Indicateurs calculés sur les données réelles (aucune valeur écrite en dur) ; nombre et montant des échéances en retard. |
+| EF-09 | Le tableau de bord présente les encaissements, les retards et les membres. | S | Indicateurs calculés sur les données réelles (aucune valeur écrite en dur) ; chaque versement compté à sa date, même partiel ; montants en retard et à venir = reste à payer. |
 | EF-10 | Le marchand consulte l'historique de toutes les actions et l'exporte. | S | Connexions, paiements, relances, modifications tracés avec date et auteur ; export CSV lisible dans Excel. |
 | EF-11 | L'administrateur supervise la plateforme : volume, marchands, suspension, cycle à date simulée (démonstration). | S | Statistiques calculées ; un marchand suspendu ne peut plus se connecter ; date simulée refusée si l'option est désactivée. |
 | EF-12 | Le marchand gère son profil, son logo, son mot de passe et ses clés Wave. | S | Clés chiffrées en base et jamais réaffichées ; ancien mot de passe exigé pour en changer. |
@@ -46,6 +46,7 @@ Priorités (méthode MoSCoW) : **M** = indispensable, **S** = importante, **C** 
 | EF-14 | Le marchand enregistre un paiement en espèces reçu au guichet, total ou partiel. | S | Montant jamais supérieur au reste à payer ; échéance payée quand elle est soldée ; inscription suspendue réactivée ; auteur de la saisie tracé ; reçu WhatsApp préparé. |
 | EF-15 | Chaque paiement réussi donne un reçu PDF vérifiable par QR code. | S | Reçu accessible par un jeton aléatoire ; le QR code ouvre la page de vérification ; jeton inconnu → « reçu introuvable » ; aucun téléphone affiché ; mention « démonstration » pour un paiement simulé. |
 | EF-16 | Un plan peut autoriser le paiement d'une échéance en plusieurs fois. | S | Option par plan ; versement minimum 1 000 FCFA, maximum le reste dû ; relances sur le reste ; suspension levée seulement quand l'échéance est soldée. |
+| EF-17 | Le marchand annule un encaissement en espèces saisi par erreur. | S | Motif obligatoire ; paiement conservé (jamais supprimé) et tracé dans l'historique ; échéance de nouveau à payer ; reçu marqué « annulé » ; un paiement Wave ou Orange Money ne s'annule pas ainsi. |
 
 ## 4. Exigences non fonctionnelles
 

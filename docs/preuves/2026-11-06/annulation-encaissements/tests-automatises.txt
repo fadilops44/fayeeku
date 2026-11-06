@@ -1,0 +1,13 @@
+
+> fayeeku@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 /Users/mac/Downloads/fayékou-saas-fintech-2
+
+
+ Test Files  4 passed (4)
+      Tests  51 passed (51)
+   Start at  15:03:11
+   Duration  14.41s (tests 98%, import 2%)
+

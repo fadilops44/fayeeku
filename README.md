@@ -29,6 +29,7 @@ Détails, comptes de démonstration et dépannage : **[guide d'installation](doc
 6. Le marchand peut aussi enregistrer un paiement **en espèces** reçu au guichet, total ou partiel.
 7. Chaque paiement donne un **reçu PDF** dont le QR code ouvre une page de vérification (reçu authentique ou introuvable).
 8. Un plan peut autoriser le **paiement en plusieurs fois** (frais de scolarité, par exemple) : les relances portent sur le reste.
+9. Un encaissement en espèces saisi par erreur peut être **annulé avec un motif** : rien n'est effacé, le reçu affiche « annulé ».
 
 Fayeeku ne débite jamais un client sans son accord (l'API Wave l'impose) et ne détient jamais les fonds :
 ils arrivent directement sur le compte Wave du marchand.
@@ -62,4 +63,4 @@ Vitest · Docker · GitHub Actions
 | Paiements en démonstration | Simulateur au format Wave (signalé à l'écran) |
 | Orange Money | Simulé (API officielle non intégrée) |
 
-Tests : 48 automatisés + parcours complet dans le navigateur (21 vérifications), tous réussis le 6 novembre 2026.
+Tests : 51 automatisés + parcours complet dans le navigateur (21 vérifications), tous réussis le 6 novembre 2026.

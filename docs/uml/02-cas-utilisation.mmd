@@ -18,6 +18,7 @@ flowchart LR
             uc9(["Payer une échéance<br/>(en une ou plusieurs fois)"])
             uc10(["Confirmer un paiement<br/>(notification signée)"])
             uc14(["Enregistrer un paiement<br/>en espèces"])
+            uc17(["Annuler un encaissement<br/>en espèces (avec motif)"])
             uc15(["Consulter et vérifier<br/>un reçu (QR code)"])
         end
         subgraph G3["Suivi et relances"]
@@ -44,6 +45,7 @@ flowchart LR
     marchand --- uc6
     marchand --- uc7
     marchand --- uc14
+    marchand --- uc17
     admin --- uc1
     admin --- uc12
     admin --- uc13

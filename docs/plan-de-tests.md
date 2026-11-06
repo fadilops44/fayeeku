@@ -19,7 +19,7 @@
 |---|---|---|---|
 | Vérification des types | TypeScript 5.8 | `npm run lint` | 0 erreur |
 | Unitaires (règles métier, sécurité) | Vitest 5 | `npm test` | **25/25** |
-| Intégration (API + PostgreSQL réel) | Vitest + Supertest | `npm test` | **23/23** |
+| Intégration (API + PostgreSQL réel) | Vitest + Supertest | `npm test` | **26/26** |
 | De bout en bout (interface complète) | Chrome sans interface | `node --env-file=.env tests/e2e/parcours.mjs` | **21/21** (serveur de développement **et** image Docker de production) |
 | Performance | script `tests/perf/latence.mjs` | voir § 5 | mesuré |
 | Restauration | `scripts/backup.sh` + `scripts/restore.sh` | voir § 6 | réussie |
@@ -82,6 +82,10 @@ Statut : ✅ réussi, ❌ échoué, ⚪ non exécuté.
 | T-47 | EF-16 | Plan sans l'option | Payer 10 000 sur 25 000 | Refus explicite | 400 « Ce paiement doit être réglé en une seule fois. » | ✅ | intégration |
 | T-48 | EF-16, EF-08 | Inscription suspendue, option active | Verser une partie, puis le reste | Reste suspendue après le versement partiel, réactivée une fois soldée | Conforme | ✅ | intégration |
 | T-49 | EF-14, EF-15, EF-16 | Compte démo | Interface : ligne « Partiel », fenêtre « Encaisser » avec montant excessif, page de paiement, page du reçu, faux reçu | Affichages corrects, message d'erreur, « Reçu introuvable » | Conforme, 0 erreur JavaScript | ✅ | [captures](preuves/2026-11-06/especes-recus-versements/) |
+| T-50 | EF-17 | Échéance de 5 000 soldée en espèces, reçu WhatsApp en attente | Annuler sans motif, puis avec motif, puis une seconde fois ; ré-encaisser | 400 « Motif requis » ; échéance à payer (versé 0), reçu « annulé » (page et PDF), message en attente retiré, audit ; 400 ; 201 | Conforme | ✅ | intégration |
+| T-51 | EF-17, ENF-SEC-02 | Paiement Wave réussi ; espèces d'un autre marchand | Annuler le paiement Wave ; annuler les espèces depuis le compte B | 400 (remboursement par l'opérateur) ; 404, paiement intact | Conforme | ✅ | intégration |
+| T-52 | EF-09, EF-11 | 4 000 Wave (partiel) + 1 000 et 3 000 en espèces, 3 000 annulés | Console d'administration | Volume 5 000 ; commission 1,5 % sur les 4 000 Wave seulement | Conforme | ✅ | intégration |
+| T-53 | EF-09, EF-17 | Démo dans la base de test (copie, pas la base de l'étudiant) | Interface : « Reçus » → « Annuler » sans motif, puis avec motif ; tableau de bord ; historique ; reçu | Motif exigé ; échéance « En retard » ; « Encaissé ce mois » 135 000 → 110 000 ; « Encaissement annulé » dans l'historique ; « Reçu annulé » | Conforme, 0 erreur JavaScript | ✅ | [captures](preuves/2026-11-06/annulation-encaissements/) |
 
 ## 4. Matrice de traçabilité
 
@@ -103,6 +107,7 @@ Statut : ✅ réussi, ❌ échoué, ⚪ non exécuté.
 | EF-14 | `services/payments.ts` (recordCashPayment, settleInvoice), `pages/Payments.tsx` | T-41, T-42, T-43, T-49 | ✅ |
 | EF-15 | `routes/receipts.ts`, `pages/ReceiptPage.tsx` | T-44, T-45, T-49 | ✅ |
 | EF-16 | `services/payments.ts` (startCheckout), `pages/PaymentPage.tsx`, `pages/Subscriptions.tsx` | T-46, T-47, T-48, T-49 | ✅ |
+| EF-17 | `services/payments.ts` (cancelCashPayment), `routes/receipts.ts`, `pages/Payments.tsx` | T-50, T-51, T-53 | ✅ |
 | ENF-SEC-01 | `services/auth.ts` | T-02, T-04 | ✅ |
 | ENF-SEC-02 | `middlewares/auth.ts` (merchantIdOf), filtres des routes | T-06, T-07 | ✅ |
 | ENF-SEC-03 | `payments/signature.ts`, `routes/webhooks.ts`, table `WebhookEvent` | T-16, T-17 | ✅ |
@@ -151,9 +156,10 @@ Anomalies trouvées pendant le développement et les tests, avec leur correction
 | A-10 | Dépendances vulnérables (4 critiques, `concurrently` en production). | `npm audit` | Déplacement en développement + correctifs ; risque restant documenté |
 | A-11 | Après une réinitialisation des données, une session ouverte provoquait une erreur serveur au lieu d'une déconnexion. | Utilisation réelle (changement de nom refusé) | Le compte est relu à chaque requête : session révoquée proprement (commit `829bcb1`) |
 | A-12 | Le test de blocage des connexions, une fois déclenché, faisait échouer les tests suivants (429). | Ajout des tests EF-14 à EF-16 | Test du limiteur placé en dernier (défaut du test, pas de l'application) |
+| A-13 | Un versement partiel n'apparaissait dans le tableau de bord, les rapports et la console d'administration qu'une fois l'échéance soldée ; les montants « en retard » ignoraient ce qui était déjà versé. | Analyse des limites (après EF-16) | Calcul sur chaque versement à sa date (`services/collected.ts`, `routes/admin.ts`) + test T-52 |
 
 ## 8. Bilan de conformité
 
-- **45 cas exécutés, 45 réussis** ; 4 cas non exécutés (T-37 à T-40), signalés comme limites.
+- **49 cas exécutés, 49 réussis** ; 4 cas non exécutés (T-37 à T-40), signalés comme limites.
 - Toutes les exigences de priorité M sont couvertes par au moins un test réussi, **sauf le paiement Wave réel**,
   dont le code suit la documentation officielle mais n'a pas pu être validé sans compte marchand.

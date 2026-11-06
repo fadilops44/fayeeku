@@ -17,6 +17,7 @@
 | 6 nov. 2026 — Claude Code | Tests automatisés, Docker, pipeline CI/CD, diagrammes UML, sauvegardes — commit `0883ed9` | 40/40 tests ; 21/21 sur l'image de production ; restauration vérifiée |
 | 6 nov. 2026 — Claude Code | Pagination des listes ; session révoquée si le compte disparaît (anomalie A-11) — commits `8697127`, `829bcb1` | Vérifié dans Chrome (page 2 : « 11–20 sur 29 ») ; 40/40 tests |
 | 6 nov. 2026 — Claude Code | Fonctionnalités proposées par l'IA et **choisies par l'étudiant** : paiement en espèces, reçu PDF vérifiable par QR code, paiement en plusieurs fois (EF-14 à EF-16) | 48/48 tests (8 nouveaux), parcours dans Chrome sans erreur JavaScript, PDF contrôlé visuellement |
+| 6 nov. 2026 — Claude Code | Corrections demandées par l'étudiant après analyse des limites : versements comptés à leur date (anomalie A-13), annulation d'un encaissement en espèces (EF-17) | 51/51 tests (3 nouveaux), vérification dans Chrome sur une copie de test, PDF contrôlé visuellement |
 | 6 nov. 2026 — Claude Code | Rédaction de la documentation technique (`docs/`) | **À relire par l'étudiant** : vérifier chaque affirmation, compléter les parties marquées « à compléter » |
 
 ## 2. Contrôles effectués sur les productions de l'IA

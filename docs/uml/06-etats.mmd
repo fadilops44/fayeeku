@@ -10,6 +10,7 @@ stateDiagram-v2
         PENDING --> FAILED : J+3 et 24 h après la dernière relance
         FAILED --> FAILED : versement partiel tardif
         FAILED --> PAID : solde réglé (lien ou espèces)
+        PAID --> PENDING : encaissement en espèces annulé<br/>(saisie erronée, motif obligatoire)
         PAID --> [*]
     }
     state "Inscription" as I {
