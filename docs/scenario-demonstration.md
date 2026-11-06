@@ -26,9 +26,12 @@ Durée visée : 8 à 10 minutes. Chaque étape est reliée à une exigence.
 | 8 | Payer par Wave → simulateur → « Valider » | Redirection, notification signée, retour « Terminé » | EF-05 |
 | 9 | Fenêtre marchand : Paiements | La ligne passe à « Payé » sans recharger ; notification « Paiement reçu » | EF-06 |
 | 10 | Relances | Messages J-1 / relances préparés automatiquement | EF-07 |
-| 11 | Historique | Toute l'opération est tracée | EF-10 |
-| 12 | Déconnexion → connexion admin → Système | Exécuter le cycle à une date **future (J+5)** : relances puis suspensions | EF-08, EF-11 |
-| 13 | (option) Terminal : `npm test` | 40 tests en quelques secondes | ENF-QUAL-01 |
+| 11 | Paiements → ligne « Partiel » (versé 10 000 sur 25 000) → « Encaisser » → 15 000 en espèces | Le guichet existe encore : l'échéance passe à « Payé », reçu prêt à envoyer sur WhatsApp | EF-14 |
+| 12 | « Voir le reçu » → « Télécharger le reçu (PDF) » → **scanner le QR code avec un téléphone** | Le téléphone affiche « Reçu authentique » ; modifier une lettre de l'adresse → « Reçu introuvable » | EF-15 |
+| 13 | Fenêtre « membre » : lien d'un membre du plan mensuel, saisir 5 000 au lieu du total | Paiement en plusieurs fois ; le reste à payer s'affiche après le paiement | EF-16 |
+| 14 | Historique | Toute l'opération est tracée, y compris qui a saisi les espèces | EF-10 |
+| 15 | Déconnexion → connexion admin → Système | Exécuter le cycle à une date **future (J+5)** : relances puis suspensions | EF-08, EF-11 |
+| 16 | (option) Terminal : `npm test` | 48 tests en quelques secondes | ENF-QUAL-01 |
 
 ## Questions probables du jury et éléments de réponse
 
@@ -40,3 +43,5 @@ Durée visée : 8 à 10 minutes. Chaque étape est reliée à une exigence.
 | « Et si quelqu'un falsifie une notification ? » | Signature HMAC sur le corps brut, à temps constant, âge < 5 min ; tests T-16, T-17 |
 | « Le paiement Wave réel fonctionne-t-il ? » | Code conforme à la documentation, **non testé** faute de compte marchand : limite assumée (T-37) |
 | « Qu'a fait l'IA, qu'avez-vous fait ? » | Journal d'IA, historique Git (commits marqués), déclaration |
+| « Et si deux paiements arrivent en même temps sur la même échéance ? » | Verrou de ligne (`SELECT … FOR UPDATE`) dans `settleInvoice` ; surplus signalé « Trop-perçu » |
+| « Un reçu peut-il être falsifié ? » | Le PDF n'est qu'une copie : la preuve est la page du QR code, servie par Fayeeku à partir d'un jeton aléatoire de 128 bits ; test T-44 |

@@ -52,10 +52,10 @@ Diagramme : [classes](uml/export/03-classes.png) ; source : [`prisma/schema.pris
 | User | Compte de connexion (MERCHANT ou ADMIN) | Email unique ; mot de passe haché |
 | RefreshToken | Session longue | Seule l'empreinte SHA-256 est stockée |
 | Customer | Membre qui paie | Rattaché à un seul marchand |
-| Plan | Formule : montant, fréquence, canal | Montant entier en FCFA (pas de centimes) |
+| Plan | Formule : montant, fréquence, canal | Montant entier en FCFA (pas de centimes) ; option « paiement en plusieurs fois » |
 | Subscription | Inscription d'un membre à un plan | `payToken` unique (128 bits aléatoires) ; un membre une seule fois par plan |
-| Invoice | Échéance d'une période | **Unique (inscription, date)** : génération idempotente |
-| Transaction | Tentative de paiement | `idempotencyKey` unique ; `providerRef` unique |
+| Invoice | Échéance d'une période | **Unique (inscription, date)** : génération idempotente ; `amountPaid` cumule les versements |
+| Transaction | Versement (Wave, Orange Money, simulateur ou espèces) | `idempotencyKey` unique ; `providerRef` unique ; `receiptToken` unique (reçu public) ; auteur de la saisie pour les espèces |
 | WebhookEvent | Notification reçue | **Clé (fournisseur, id d'événement)** : jamais appliquée deux fois |
 | OutboundMessage | Message WhatsApp préparé | Statut « à envoyer » / « envoyé » |
 | Notification, AuditLog | Alertes et journal | Journal en ajout seul |
@@ -76,6 +76,22 @@ Diagramme : [classes](uml/export/03-classes.png) ; source : [`prisma/schema.pris
 réutilisation de la session ouverte depuis moins de 25 min (double clic), clé d'idempotence par tentative,
 application de la notification dans **une seule transaction SQL** (événement, transaction, échéance,
 réactivation, reçu, notification, audit) : en cas d'erreur, rien n'est écrit et le fournisseur peut renvoyer.
+
+**Versements, espèces et reçus** ([séquence](uml/export/09-sequence-especes.png)) — `settleInvoice` dans
+`server/src/services/payments.ts`, commun aux paiements en ligne et en espèces :
+
+1. La ligne de l'échéance est **verrouillée** (`SELECT … FOR UPDATE`) : deux versements simultanés ne peuvent
+   pas lire le même « déjà payé ».
+2. `amountPaid` augmente du montant versé ; l'échéance passe à PAID quand il atteint le montant dû, et
+   l'inscription suspendue n'est réactivée qu'à ce moment (un versement partiel ne suffit pas).
+3. Un surplus (deux sessions payées, par exemple) déclenche une notification « Trop-perçu » à rembourser.
+4. Chaque versement réussi reçoit un jeton de reçu aléatoire (128 bits). Le message WhatsApp de reçu contient
+   le lien `/recu/<jeton>` et le reste à payer. Le PDF porte un QR code vers cette même page : un reçu
+   falsifié n'a pas de jeton valide et la page affiche « reçu introuvable ». Le reste à payer imprimé est celui
+   **juste après** le versement, pour que le reçu ne change pas dans le temps.
+5. Paiement en plusieurs fois : autorisé plan par plan ; versement minimum 1 000 FCFA, maximum le reste dû.
+   Les espèces peuvent toujours être partielles (c'est le marchand qui encaisse), jamais au-delà du reste.
+   Les relances portent sur le reste à payer.
 
 ## 6. Choix techniques
 
@@ -144,6 +160,7 @@ ce que Tailwind déconseille en production. Perspective : compilation de Tailwin
 | Paiement Wave (code) et simulateur | **Wave réel non testé** (pas de compte marchand) ; Orange Money seulement simulé ; pas de remboursement depuis l'interface |
 | Relances préparées, envoi d'un clic | Pas d'envoi entièrement automatique (API WhatsApp Business : perspective) |
 | Suspension et réactivation | — |
+| Paiement en espèces, reçus PDF vérifiables, paiement en plusieurs fois | Indicateurs du tableau de bord et des rapports comptés à l'échéance soldée (un versement partiel n'y apparaît qu'au solde) ; pas d'annulation d'une saisie en espèces depuis l'interface |
 | Tableau de bord, rapports, historique, console admin | Indicateurs recalculés à chaque affichage (optimisation à prévoir si le volume grandit) |
 | Tests, Docker, CI/CD, sauvegardes | Pipeline CI écrit mais pas encore exécuté sur GitHub (dépôt non publié) |
 

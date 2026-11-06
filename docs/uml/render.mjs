@@ -61,10 +61,12 @@ try {
       process.exitCode = 1;
       continue;
     }
+    if (typeof value.svg !== "string") { console.error(`ÉCHEC ${file} :`, JSON.stringify(value).slice(0, 300)); process.exitCode = 1; continue; }
     writeFileSync(path.join(OUT, `${name}.svg`), value.svg);
     await send('Emulation.setDeviceMetricsOverride', { width: value.width, height: value.height, deviceScaleFactor: 2, mobile: false });
     await sleep(200);
     const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: value.width, height: value.height, scale: 1 } });
+    if (!shot.result) throw new Error(`capture de ${name} impossible (${value.width}×${value.height}) : ${JSON.stringify(shot.error)}`);
     writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(shot.result.data, 'base64'));
     console.log(`OK   ${name} (${value.width}×${value.height}, PNG ×2)`);
   }

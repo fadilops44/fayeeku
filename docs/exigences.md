@@ -43,6 +43,9 @@ Priorités (méthode MoSCoW) : **M** = indispensable, **S** = importante, **C** 
 | EF-11 | L'administrateur supervise la plateforme : volume, marchands, suspension, cycle à date simulée (démonstration). | S | Statistiques calculées ; un marchand suspendu ne peut plus se connecter ; date simulée refusée si l'option est désactivée. |
 | EF-12 | Le marchand gère son profil, son logo, son mot de passe et ses clés Wave. | S | Clés chiffrées en base et jamais réaffichées ; ancien mot de passe exigé pour en changer. |
 | EF-13 | Une analyse du tableau de bord par IA (Gemini) est proposée. | C | Appel côté serveur uniquement ; seuls des agrégats anonymes sont envoyés ; désactivée sans clé. |
+| EF-14 | Le marchand enregistre un paiement en espèces reçu au guichet, total ou partiel. | S | Montant jamais supérieur au reste à payer ; échéance payée quand elle est soldée ; inscription suspendue réactivée ; auteur de la saisie tracé ; reçu WhatsApp préparé. |
+| EF-15 | Chaque paiement réussi donne un reçu PDF vérifiable par QR code. | S | Reçu accessible par un jeton aléatoire ; le QR code ouvre la page de vérification ; jeton inconnu → « reçu introuvable » ; aucun téléphone affiché ; mention « démonstration » pour un paiement simulé. |
+| EF-16 | Un plan peut autoriser le paiement d'une échéance en plusieurs fois. | S | Option par plan ; versement minimum 1 000 FCFA, maximum le reste dû ; relances sur le reste ; suspension levée seulement quand l'échéance est soldée. |
 
 ## 4. Exigences non fonctionnelles
 

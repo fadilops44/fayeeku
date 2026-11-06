@@ -19,7 +19,7 @@
 |---|---|---|---|
 | Vérification des types | TypeScript 5.8 | `npm run lint` | 0 erreur |
 | Unitaires (règles métier, sécurité) | Vitest 5 | `npm test` | **25/25** |
-| Intégration (API + PostgreSQL réel) | Vitest + Supertest | `npm test` | **15/15** |
+| Intégration (API + PostgreSQL réel) | Vitest + Supertest | `npm test` | **23/23** |
 | De bout en bout (interface complète) | Chrome sans interface | `node --env-file=.env tests/e2e/parcours.mjs` | **21/21** (serveur de développement **et** image Docker de production) |
 | Performance | script `tests/perf/latence.mjs` | voir § 5 | mesuré |
 | Restauration | `scripts/backup.sh` + `scripts/restore.sh` | voir § 6 | réussie |
@@ -73,6 +73,15 @@ Statut : ✅ réussi, ❌ échoué, ⚪ non exécuté.
 | T-38 | EF-13 | Clé Gemini | Analyse IA du tableau de bord | Texte cohérent, sans chiffre inventé | — | ⚪ | Non exécuté : pas de clé configurée pour les tests |
 | T-39 | ENF-ERGO-01 | — | Audit d'accessibilité (lecteur d'écran, contrastes) | — | — | ⚪ | Non exécuté |
 | T-40 | ENF-PERF-01 | — | Charge à grande échelle (milliers de marchands) | — | — | ⚪ | Non exécuté : mesure limitée au jeu de démonstration |
+| T-41 | EF-14 | Échéance de 10 000 FCFA | Encaisser 10 001, puis 4 000, puis 6 000, puis 1 | 400 ; partiel (reste 6 000, échéance à payer) ; soldée ; 404 | Conforme ; 2 reçus préparés, 2 lignes d'audit, saisie attribuée | ✅ | intégration |
+| T-42 | EF-14, ENF-SEC-02 | Deux marchands | B encaisse l'échéance de A | Refus, rien n'est enregistré | 404, montant payé inchangé | ✅ | intégration |
+| T-43 | EF-14, EF-08 | Inscription suspendue | Encaisser l'impayé en espèces | Inscription réactivée | ACTIVE | ✅ | intégration |
+| T-44 | EF-15 | Paiement simulé réussi | Lire le reçu public, télécharger le PDF, tester un faux jeton | Reçu sans téléphone, mention simulé ; PDF valide ; faux jeton refusé | Conforme (`%PDF-`, 404) ; lien du reçu présent dans le message WhatsApp | ✅ | intégration, rendu PDF vérifié visuellement |
+| T-45 | EF-15 | Tentative en attente | Lire la transaction | Pas de reçu tant que le paiement n'a pas réussi | `receiptToken` vide | ✅ | intégration |
+| T-46 | EF-16 | Plan de 25 000 FCFA « en plusieurs fois » | Payer 500, 30 000, puis 10 000 et le reste | 400, 400, puis partiel et soldé ; relance sur 15 000 | Conforme | ✅ | intégration |
+| T-47 | EF-16 | Plan sans l'option | Payer 10 000 sur 25 000 | Refus explicite | 400 « Ce paiement doit être réglé en une seule fois. » | ✅ | intégration |
+| T-48 | EF-16, EF-08 | Inscription suspendue, option active | Verser une partie, puis le reste | Reste suspendue après le versement partiel, réactivée une fois soldée | Conforme | ✅ | intégration |
+| T-49 | EF-14, EF-15, EF-16 | Compte démo | Interface : ligne « Partiel », fenêtre « Encaisser » avec montant excessif, page de paiement, page du reçu, faux reçu | Affichages corrects, message d'erreur, « Reçu introuvable » | Conforme, 0 erreur JavaScript | ✅ | [captures](preuves/2026-11-06/especes-recus-versements/) |
 
 ## 4. Matrice de traçabilité
 
@@ -91,6 +100,9 @@ Statut : ✅ réussi, ❌ échoué, ⚪ non exécuté.
 | EF-11 | `routes/admin.ts`, `pages/AdminPanel.tsx` | T-26 | ✅ |
 | EF-12 | `routes/merchant.ts` (settings), `routes/auth.ts` (password), `pages/Settings.tsx` | T-27, T-28 | ✅ |
 | EF-13 | `routes/insights.ts` | T-38 non exécuté | ⚪ |
+| EF-14 | `services/payments.ts` (recordCashPayment, settleInvoice), `pages/Payments.tsx` | T-41, T-42, T-43, T-49 | ✅ |
+| EF-15 | `routes/receipts.ts`, `pages/ReceiptPage.tsx` | T-44, T-45, T-49 | ✅ |
+| EF-16 | `services/payments.ts` (startCheckout), `pages/PaymentPage.tsx`, `pages/Subscriptions.tsx` | T-46, T-47, T-48, T-49 | ✅ |
 | ENF-SEC-01 | `services/auth.ts` | T-02, T-04 | ✅ |
 | ENF-SEC-02 | `middlewares/auth.ts` (merchantIdOf), filtres des routes | T-06, T-07 | ✅ |
 | ENF-SEC-03 | `payments/signature.ts`, `routes/webhooks.ts`, table `WebhookEvent` | T-16, T-17 | ✅ |
@@ -137,9 +149,11 @@ Anomalies trouvées pendant le développement et les tests, avec leur correction
 | A-08 | Une apostrophe non échappée empêchait la compilation de la page d'accueil. | Parcours e2e (page blanche) | Correction + construction ajoutée aux vérifications |
 | A-09 | Avatar généré par un service tiers (le nom de l'utilisateur lui était envoyé). | Revue visuelle | Initiale affichée localement |
 | A-10 | Dépendances vulnérables (4 critiques, `concurrently` en production). | `npm audit` | Déplacement en développement + correctifs ; risque restant documenté |
+| A-11 | Après une réinitialisation des données, une session ouverte provoquait une erreur serveur au lieu d'une déconnexion. | Utilisation réelle (changement de nom refusé) | Le compte est relu à chaque requête : session révoquée proprement (commit `829bcb1`) |
+| A-12 | Le test de blocage des connexions, une fois déclenché, faisait échouer les tests suivants (429). | Ajout des tests EF-14 à EF-16 | Test du limiteur placé en dernier (défaut du test, pas de l'application) |
 
 ## 8. Bilan de conformité
 
-- **36 cas exécutés, 36 réussis** ; 4 cas non exécutés (T-37 à T-40), signalés comme limites.
+- **45 cas exécutés, 45 réussis** ; 4 cas non exécutés (T-37 à T-40), signalés comme limites.
 - Toutes les exigences de priorité M sont couvertes par au moins un test réussi, **sauf le paiement Wave réel**,
   dont le code suit la documentation officielle mais n'a pas pu être validé sans compte marchand.

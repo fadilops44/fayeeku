@@ -1,0 +1,29 @@
+---
+title: Diagramme de séquence — Paiement en espèces et reçu vérifiable
+---
+sequenceDiagram
+    autonumber
+    actor M as Marchand
+    participant UI as Interface (Paiements)
+    participant A as API Express
+    participant D as PostgreSQL
+    actor C as Membre
+
+    M->>UI: « Encaisser » sur une échéance, montant reçu
+    UI->>A: POST /api/merchant/invoices/:id/cash { amount, note }
+    A->>A: Validation (Zod) — échéance du marchand connecté uniquement
+    A->>D: Début de transaction SQL
+    A->>D: Verrou de l'échéance (SELECT … FOR UPDATE)
+    alt montant > reste à payer
+        A-->>UI: 400 « Le montant dépasse le reste à payer »
+    else montant valide
+        A->>D: Transaction SUCCESS (provider manual, canal cash,<br/>receiptToken aléatoire, saisi par)
+        A->>D: amountPaid += montant — PAID si soldée,<br/>réactivation de l'inscription s'il ne reste aucun impayé
+        A->>D: Message RECU (lien /recu/jeton + reste à payer), notification, audit
+        A->>D: Validation de la transaction SQL
+        A-->>UI: 201 { référence, lien du reçu, message WhatsApp, reste }
+        M->>C: Envoi du reçu par WhatsApp (lien wa.me prérempli)
+        C->>A: Ouvre /recu/jeton ou scanne le QR code du PDF
+        A->>D: Recherche du reçu par jeton
+        A-->>C: « Reçu authentique » + PDF — jeton inconnu → « Reçu introuvable »
+    end

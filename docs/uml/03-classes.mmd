@@ -32,6 +32,7 @@ classDiagram
         +Int amount
         +Frequency frequency
         +Channel channel
+        +Boolean allowInstallments
         +PlanStatus status
         +DateTime startDate
         +DateTime endDate
@@ -46,6 +47,7 @@ classDiagram
     class Invoice {
         +String reference
         +Int amount
+        +Int amountPaid
         +DateTime dueAt
         +InvoiceStatus status
         +Int reminderStep
@@ -56,8 +58,11 @@ classDiagram
         +Channel channel
         +ProviderKind provider
         +String providerRef
+        +Int amount
         +TransactionStatus status
         +String idempotencyKey
+        +String receiptToken
+        +String recordedBy
     }
     class WebhookEvent {
         +ProviderKind provider
@@ -89,7 +94,7 @@ classDiagram
     Plan "1" --> "*" Subscription : inscriptions
     Customer "1" --> "*" Subscription : est inscrit
     Subscription "1" --> "*" Invoice : échéances
-    Invoice "1" --> "*" Transaction : tentatives
+    Invoice "1" --> "*" Transaction : versements (Wave, OM, espèces)
     Invoice "1" --> "*" OutboundMessage : relances
     Merchant "1" --> "*" Notification
     Merchant "1" --> "*" AuditLog
