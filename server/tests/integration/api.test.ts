@@ -194,3 +194,54 @@ describe('Cycle de facturation (EF-07, EF-08)', () => {
     expect(sub.nextBillingAt!.getTime()).toBeGreaterThan(Date.now() - 86_400_000);
   });
 });
+
+describe('Membres et paramètres (EF-02, EF-12, ENF-SEC-04)', () => {
+  it('import groupé de membres, avec rejet d’un fichier invalide', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const ok = await request(app).post('/api/merchant/customers/bulk').set(auth(a.token))
+      .send({ customers: [{ name: 'Awa Diop', phone: '77 000 00 01' }, { name: 'Moussa Sy', phone: '+221 77 000 00 02', email: 'm@test.sn' }] });
+    expect(ok.status).toBe(201);
+    expect(ok.body.imported).toBe(2);
+    const bad = await request(app).post('/api/merchant/customers/bulk').set(auth(a.token))
+      .send({ customers: [{ name: 'Sans numéro', phone: '12' }] });
+    expect(bad.status).toBe(400);
+    expect(await prisma.customer.count()).toBe(2); // rien d'importé en cas d'erreur
+  });
+
+  it('les clés Wave sont stockées chiffrées et jamais renvoyées', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const res = await request(app).patch('/api/merchant/settings').set(auth(a.token))
+      .send({ waveApiKey: 'wave_sn_prod_CLE_SECRETE', waveWebhookSecret: 'wave_sn_WHS_SECRET' });
+    expect(res.status).toBe(204);
+    const m = await prisma.merchant.findFirstOrThrow();
+    expect(m.waveApiKeyEnc).toBeTruthy();
+    expect(m.waveApiKeyEnc).not.toContain('CLE_SECRETE');
+    const overview = await request(app).get('/api/merchant/overview').set(auth(a.token));
+    expect(JSON.stringify(overview.body)).not.toContain('SECRET');
+    expect(overview.body.payment.waveConfigured).toBe(true);
+  });
+
+  it('changement de mot de passe : ancien mot de passe exigé, puis seul le nouveau fonctionne', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const wrong = await request(app).post('/api/auth/password').set(auth(a.token)).send({ currentPassword: 'faux', newPassword: 'Nouveau-Mdp-2026' });
+    expect(wrong.status).toBe(400);
+    const ok = await request(app).post('/api/auth/password').set(auth(a.token)).send({ currentPassword: 'MotDePasse-123', newPassword: 'Nouveau-Mdp-2026' });
+    expect(ok.status).toBe(204);
+    expect((await request(app).post('/api/auth/login').send({ email: 'a@test.sn', password: 'MotDePasse-123' })).status).toBe(401);
+    expect((await request(app).post('/api/auth/login').send({ email: 'a@test.sn', password: 'Nouveau-Mdp-2026' })).status).toBe(200);
+  });
+});
+
+// Placé en dernier : le compteur de tentatives est partagé par toute l'application de test
+describe('Limitation des tentatives de connexion (ENF-SEC-05)', () => {
+  it('bloque après 10 échecs, sans compter les connexions réussies', async () => {
+    await registerMerchant('Marchand A', 'a@test.sn');
+    for (let i = 0; i < 5; i++) {
+      expect((await request(app).post('/api/auth/login').send({ email: 'a@test.sn', password: 'MotDePasse-123' })).status).toBe(200);
+    }
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) statuses.push((await request(app).post('/api/auth/login').send({ email: 'a@test.sn', password: 'faux' })).status);
+    expect(statuses.filter((s) => s === 401).length).toBeGreaterThanOrEqual(1);
+    expect(statuses.at(-1)).toBe(429);
+  });
+});

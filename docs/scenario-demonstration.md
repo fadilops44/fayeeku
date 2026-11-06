@@ -1,0 +1,42 @@
+# Scénario de démonstration pour la soutenance — Fayeeku
+
+Durée visée : 8 à 10 minutes. Chaque étape est reliée à une exigence.
+
+## Avant la soutenance (la veille, puis 30 min avant)
+
+1. `docker compose up -d db redis` puis `npm run db:seed` (données fraîches, dates recalculées par rapport au jour J).
+2. `npm run dev`, puis vérifier http://127.0.0.1:3010.
+3. Lancer le parcours automatique une fois : `node --env-file=.env tests/e2e/parcours.mjs` (doit afficher 21/21),
+   puis **relancer `npm run db:seed`** pour repartir de données propres.
+4. Ouvrir deux fenêtres de navigateur : une « marchand », une en navigation privée « membre ».
+5. **Solution de secours** : les captures datées de `docs/preuves/` et une vidéo d'écran enregistrée à l'avance
+   du même scénario (à faire par l'étudiant).
+
+## Déroulé
+
+| # | Action | Ce qu'on montre | Exigence |
+|---|---|---|---|
+| 1 | Page d'accueil | Le problème (paiements oubliés, relances manuelles) et la promesse | — |
+| 2 | Connexion marchand (compte démo) | Session réelle ; un mauvais mot de passe est refusé | EF-01 |
+| 3 | Tableau de bord | « 4 échéances en retard », chiffres calculés sur les données | EF-09 |
+| 4 | Membres → ajouter un membre (avec **son vrai numéro** pour la suite) | Validation des champs | EF-02 |
+| 5 | Abonnements → nouveau plan, choisir ce membre | Un lien personnel par membre, message WhatsApp prérempli | EF-03 |
+| 6 | Cliquer « WhatsApp » pour ce membre | Le message s'ouvre dans WhatsApp, prêt à envoyer | EF-07 |
+| 7 | Fenêtre « membre » : ouvrir le lien | Montant, motif, aucune donnée personnelle ; « Mode démonstration » signalé | EF-04 |
+| 8 | Payer par Wave → simulateur → « Valider » | Redirection, notification signée, retour « Terminé » | EF-05 |
+| 9 | Fenêtre marchand : Paiements | La ligne passe à « Payé » sans recharger ; notification « Paiement reçu » | EF-06 |
+| 10 | Relances | Messages J-1 / relances préparés automatiquement | EF-07 |
+| 11 | Historique | Toute l'opération est tracée | EF-10 |
+| 12 | Déconnexion → connexion admin → Système | Exécuter le cycle à une date **future (J+5)** : relances puis suspensions | EF-08, EF-11 |
+| 13 | (option) Terminal : `npm test` | 40 tests en quelques secondes | ENF-QUAL-01 |
+
+## Questions probables du jury et éléments de réponse
+
+| Question | Réponse appuyée sur |
+|---|---|
+| « Pourquoi ne pas prélever automatiquement ? » | Documentation Wave Checkout : validation du client obligatoire ; dossier technique § 2 |
+| « Qui détient l'argent ? » | Le marchand, sur son compte Wave ; Fayeeku ne détient aucun fonds |
+| « Et si Wave envoie deux fois la même notification ? » | Identifiant d'événement unique + transaction SQL ; test T-16 |
+| « Et si quelqu'un falsifie une notification ? » | Signature HMAC sur le corps brut, à temps constant, âge < 5 min ; tests T-16, T-17 |
+| « Le paiement Wave réel fonctionne-t-il ? » | Code conforme à la documentation, **non testé** faute de compte marchand : limite assumée (T-37) |
+| « Qu'a fait l'IA, qu'avez-vous fait ? » | Journal d'IA, historique Git (commits marqués), déclaration |

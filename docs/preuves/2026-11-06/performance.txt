@@ -1,0 +1,12 @@
+Mesure du 2026-11-06T11:03:14.079Z sur http://127.0.0.1:4200 — 200 requêtes par point d'accès (50 pour la page publique), moitié séquentielles, moitié par lots de 10
+Données : 9 membres, 29 échéances
+
+GET /api/health                                séquentiel      médiane    0.7 ms   p95    1.1 ms   max    1.5 ms
+GET /api/health                                concurrence 10  médiane    2.5 ms   p95    4.0 ms   max    4.3 ms
+GET /api/pay/:jeton (page publique)            séquentiel      médiane    1.9 ms   p95    2.3 ms   max    5.5 ms
+GET /api/pay/:jeton (page publique)            concurrence 10  médiane   20.5 ms   p95   25.0 ms   max   25.0 ms
+GET /api/merchant/overview (tableau de bord)   séquentiel      médiane    6.8 ms   p95    9.4 ms   max   23.2 ms
+GET /api/merchant/overview (tableau de bord)   concurrence 10  médiane   80.7 ms   p95  122.2 ms   max  124.9 ms
+
+Limitation page publique : 15/20 requêtes supplémentaires refusées (429) après 50 + 20 requêtes en moins d'une minute
+Conditions : MacBook (Apple Silicon), Docker Desktop, conteneurs app + PostgreSQL + Redis sur la même machine que le client (pas de latence réseau réelle). Les chiffres mesurent le traitement serveur, pas l'expérience d'un utilisateur sur réseau mobile.
