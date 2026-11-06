@@ -1,48 +1,66 @@
-
-version: '3.8'
+# Fayeeku — services d'exécution
+#
+# Développement : seuls la base et Redis tournent dans Docker
+#   docker compose up -d db redis
+# Démonstration complète (application construite dans une image) :
+#   docker compose --profile app up -d --build
+#
+# Les ports publiés (5434, 6381, 4100) évitent les conflits avec d'autres
+# projets qui utilisent déjà 5432, 6379 et 4000 sur le poste.
 
 services:
   db:
-    image: postgres:15-alpine
-    container_name: fayekou_db
-    restart: always
+    image: postgres:16-alpine
+    container_name: fayeeku_db
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-fayekou}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-secure_pass}
-      POSTGRES_DB: ${DB_NAME:-fayekou_prod}
+      POSTGRES_USER: ${DB_USER:-fayeeku}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-fayeeku_dev}
+      POSTGRES_DB: ${DB_NAME:-fayeeku}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-fayeeku} -d ${DB_NAME:-fayeeku}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   redis:
-    image: redis:alpine
-    container_name: fayekou_redis
+    image: redis:7-alpine
+    container_name: fayeeku_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6381:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  backend:
-    build: 
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: fayekou_api
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: fayeeku_app
+    restart: unless-stopped
     depends_on:
-      - db
-      - redis
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${DB_USER:-fayeeku}:${DB_PASSWORD:-fayeeku_dev}@db:5432/${DB_NAME:-fayeeku}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET}
+      API_PORT: "4100"
     ports:
-      - "4000:4000"
-
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: fayekou_app
-    ports:
-      - "3000:3000"
+      - "127.0.0.1:4100:4100"
 
 volumes:
   pgdata:
+  redisdata:

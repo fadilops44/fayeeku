@@ -1,0 +1,319 @@
+// Fayeeku — modèle de données
+//
+// Vocabulaire :
+//   Merchant      entreprise cliente de Fayeeku (école, salle de sport…)
+//   Customer      membre du marchand, qui paie (appelé « membre » dans l'interface)
+//   Plan          formule de paiement : montant, fréquence, canal (« abonnement » dans l'interface)
+//   Subscription  inscription d'un membre à un plan ; porte le lien de paiement permanent
+//   Invoice       échéance à payer pour une période donnée
+//   Transaction   tentative de paiement d'une échéance auprès d'un fournisseur (Wave, OM, simulateur)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MERCHANT
+}
+
+enum MerchantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum CustomerStatus {
+  active
+  inactive
+}
+
+// Valeurs en minuscules pour correspondre aux types de l'interface (types.ts)
+enum Frequency {
+  one_time
+  daily
+  weekly
+  monthly
+  quarterly
+  yearly
+  custom
+}
+
+enum IntervalUnit {
+  day
+  week
+  month
+}
+
+enum Channel {
+  wave
+  om
+}
+
+enum PlanStatus {
+  active
+  paused
+  cancelled
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  SUSPENDED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  PENDING // à payer
+  PAID // payée
+  FAILED // impayée après toutes les relances ; l'inscription est suspendue
+  CANCELLED // annulée (plan supprimé, inscription arrêtée)
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PaymentProviderKind {
+  wave
+  simulator
+}
+
+enum MessageStatus {
+  TO_SEND // préparé, en attente d'envoi par le marchand
+  SENT // envoyé (ouvert dans WhatsApp par le marchand)
+}
+
+model Merchant {
+  id                     String         @id @default(cuid())
+  businessName           String
+  email                  String
+  phone                  String         @default("")
+  address                String         @default("")
+  website                String         @default("")
+  logo                   String         @default("")
+  status                 MerchantStatus @default(ACTIVE)
+  // Clés Wave du marchand, chiffrées (AES-256-GCM) ; jamais renvoyées à l'interface
+  waveApiKeyEnc          String?
+  waveWebhookSecretEnc   String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  users         User[]
+  customers     Customer[]
+  plans         Plan[]
+  invoices      Invoice[]
+  transactions  Transaction[]
+  notifications Notification[]
+  messages      OutboundMessage[]
+  auditLogs     AuditLog[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  merchantId   String?
+  merchant     Merchant? @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  lastLoginAt  DateTime?
+
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  // Seule l'empreinte SHA-256 du jeton est stockée
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Customer {
+  id         String         @id @default(cuid())
+  merchantId String
+  merchant   Merchant       @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  name       String
+  phone      String
+  email      String?
+  status     CustomerStatus @default(active)
+  createdAt  DateTime       @default(now())
+
+  subscriptions Subscription[]
+  invoices      Invoice[]
+  messages      OutboundMessage[]
+
+  @@index([merchantId])
+}
+
+model Plan {
+  id            String        @id @default(cuid())
+  merchantId    String
+  merchant      Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  title         String
+  amount        Int // en francs CFA (XOF n'a pas de centimes)
+  frequency     Frequency
+  // Utilisés seulement quand frequency = custom (ex. tous les 2 mois)
+  intervalUnit  IntervalUnit?
+  intervalValue Int?
+  channel       Channel
+  status        PlanStatus    @default(active)
+  startDate     DateTime
+  endDate       DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  subscriptions Subscription[]
+
+  @@index([merchantId])
+}
+
+model Subscription {
+  id            String             @id @default(cuid())
+  planId        String
+  plan          Plan               @relation(fields: [planId], references: [id], onDelete: Cascade)
+  customerId    String
+  customer      Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  status        SubscriptionStatus @default(ACTIVE)
+  // Jeton aléatoire de 128 bits : lien permanent /pay/<payToken> envoyé au membre
+  payToken      String             @unique
+  // Date de référence du calendrier et nombre de périodes déjà facturées :
+  // la prochaine échéance se calcule toujours depuis anchorAt (pas de dérive en fin de mois)
+  anchorAt      DateTime
+  periodsBilled Int                @default(0)
+  nextBillingAt DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  invoices Invoice[]
+
+  @@unique([planId, customerId])
+  @@index([status, nextBillingAt])
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  reference      String        @unique
+  merchantId     String
+  merchant       Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  subscriptionId String
+  subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  amount         Int
+  dueAt          DateTime
+  status         InvoiceStatus @default(PENDING)
+  // Nombre d'étapes de relance déjà passées (voir server/src/services/reminders.ts)
+  reminderStep   Int           @default(0)
+  lastReminderAt DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  transactions Transaction[]
+  messages     OutboundMessage[]
+
+  // Une seule échéance par inscription et par date : la génération est idempotente
+  @@unique([subscriptionId, dueAt])
+  @@index([merchantId, status])
+  @@index([status, dueAt])
+}
+
+model Transaction {
+  id             String              @id @default(cuid())
+  reference      String              @unique
+  merchantId     String
+  merchant       Merchant            @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  invoiceId      String
+  invoice        Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount         Int
+  currency       String              @default("XOF")
+  channel        Channel
+  provider       PaymentProviderKind
+  // Identifiant chez le fournisseur (ex. session Wave « cos-… »)
+  providerRef    String?             @unique
+  checkoutUrl    String?
+  status         TransactionStatus   @default(PENDING)
+  failureReason  String?
+  // invoiceId + numéro de tentative : empêche de créer deux fois la même tentative
+  idempotencyKey String              @unique
+  completedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([merchantId, createdAt])
+  @@index([invoiceId])
+}
+
+// Événements reçus des fournisseurs : la clé primaire empêche de traiter deux fois le même
+model WebhookEvent {
+  provider   PaymentProviderKind
+  eventId    String
+  type       String
+  payload    Json
+  receivedAt DateTime @default(now())
+
+  @@id([provider, eventId])
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  merchantId String
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  type       String // payment_success | payment_failed | new_customer | reminder | suspension | system
+  title      String
+  message    String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([merchantId, createdAt])
+}
+
+// Messages WhatsApp préparés pour les membres (relances, reçus).
+// Fayeeku n'envoie pas lui-même : le marchand les ouvre dans WhatsApp via un lien wa.me.
+model OutboundMessage {
+  id         String        @id @default(cuid())
+  merchantId String
+  merchant   Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoiceId  String?
+  invoice    Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  kind       String // J-2 | J-1 | J0 | RELANCE_1..3 | SUSPENSION | RECU | MANUEL
+  body       String
+  waLink     String
+  status     MessageStatus @default(TO_SEND)
+  sentAt     DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([merchantId, status])
+}
+
+// Journal d'audit : qui a fait quoi, quand (affiché dans « Historique »)
+model AuditLog {
+  id         String    @id @default(cuid())
+  merchantId String?
+  merchant   Merchant? @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  userId     String?
+  actor      String // nom de l'utilisateur, ou SYSTEM, ou WEBHOOK
+  action     String
+  entity     String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime  @default(now())
+
+  @@index([merchantId, createdAt])
+}

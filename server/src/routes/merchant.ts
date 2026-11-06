@@ -1,0 +1,390 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { env } from '../config/env';
+import { encryptSecret, randomToken } from '../lib/crypto';
+import { badRequest, notFound } from '../lib/errors';
+import { prisma } from '../lib/prisma';
+import { merchantIdOf, requireAuth, requireRole } from '../middlewares/auth';
+import { audit, notify } from '../services/audit';
+import { generateInvoices } from '../services/billing';
+import { buildMessage, contextFromInvoice, invoiceContextInclude, payLink, waLink } from '../services/messages';
+
+// Routes de l'espace marchand. Chaque requête est filtrée par le marchand de l'utilisateur connecté.
+export const merchantRouter = Router();
+merchantRouter.use(requireAuth, requireRole('MERCHANT'));
+
+const actor = (req: any) => ({ merchantId: merchantIdOf(req), userId: req.user.sub as string, actor: req.user.name as string });
+
+// ---------- Vue d'ensemble : tout ce qu'affiche l'interface, en une requête ----------
+
+const LEDGER_STATUS = { PAID: 'SUCCESS', PENDING: 'PENDING', FAILED: 'FAILED' } as const;
+const NOTIF_STATUS: Record<string, string> = {
+  payment_success: 'success',
+  payment_failed: 'danger',
+  suspension: 'danger',
+  new_customer: 'info',
+  reminder: 'info',
+  system: 'neutral',
+};
+
+merchantRouter.get('/overview', async (req, res) => {
+  const merchantId = merchantIdOf(req);
+  const now = new Date();
+  const [merchant, customers, plans, invoices, notifications, messages] = await Promise.all([
+    prisma.merchant.findUniqueOrThrow({ where: { id: merchantId } }),
+    prisma.customer.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' } }),
+    prisma.plan.findMany({
+      where: { merchantId, status: { not: 'cancelled' } },
+      orderBy: { createdAt: 'desc' },
+      include: { subscriptions: { select: { id: true, status: true, nextBillingAt: true } } },
+    }),
+    prisma.invoice.findMany({
+      where: { merchantId, status: { in: ['PAID', 'PENDING', 'FAILED'] } },
+      orderBy: { dueAt: 'desc' },
+      take: 500,
+      include: {
+        customer: { select: { name: true } },
+        subscription: { select: { plan: { select: { title: true, channel: true } } } },
+        transactions: { where: { status: 'SUCCESS' }, select: { channel: true, reference: true }, take: 1 },
+      },
+    }),
+    prisma.notification.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' }, take: 50 }),
+    prisma.outboundMessage.findMany({
+      where: { merchantId, status: 'TO_SEND' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: { customer: { select: { name: true } } },
+    }),
+  ]);
+
+  // Taux de recouvrement par plan : part des échéances déjà dues qui sont payées
+  const progressByPlan = new Map<string, number>();
+  for (const plan of plans) {
+    const stats = await prisma.invoice.groupBy({
+      by: ['status'],
+      where: { subscription: { planId: plan.id }, dueAt: { lte: now }, status: { in: ['PAID', 'PENDING', 'FAILED'] } },
+      _count: true,
+    });
+    const total = stats.reduce((s, x) => s + x._count, 0);
+    const paid = stats.find((x) => x.status === 'PAID')?._count ?? 0;
+    progressByPlan.set(plan.id, total ? Math.round((paid / total) * 100) : 0);
+  }
+
+  res.json({
+    settings: {
+      businessName: merchant.businessName,
+      email: merchant.email,
+      phone: merchant.phone,
+      address: merchant.address,
+      website: merchant.website,
+      logo: merchant.logo,
+    },
+    payment: {
+      mode: env.PAYMENT_MODE,
+      waveConfigured: !!merchant.waveApiKeyEnc && !!merchant.waveWebhookSecretEnc,
+      webhookUrl: `${env.APP_URL}/api/webhooks/wave/${merchant.id}`,
+    },
+    members: customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone, email: c.email ?? undefined, status: c.status, merchantId: c.merchantId, createdAt: c.createdAt })),
+    subscriptions: plans.map((p) => {
+      const upcoming = p.subscriptions
+        .filter((s) => s.status === 'ACTIVE' && s.nextBillingAt)
+        .map((s) => s.nextBillingAt!.getTime())
+        .sort((a, b) => a - b)[0];
+      return {
+        id: p.id,
+        title: p.title,
+        amount: p.amount,
+        frequency: p.frequency,
+        status: p.status,
+        nextBillingDate: upcoming ? new Date(upcoming).toISOString() : '',
+        channel: p.channel,
+        progress: progressByPlan.get(p.id) ?? 0,
+        customerCount: p.subscriptions.filter((s) => s.status !== 'CANCELLED').length,
+        suspendedCount: p.subscriptions.filter((s) => s.status === 'SUSPENDED').length,
+        startDate: p.startDate,
+        endDate: p.endDate,
+        intervalUnit: p.intervalUnit,
+        intervalValue: p.intervalValue,
+      };
+    }),
+    // Une ligne par échéance : c'est ce que le marchand suit (payée, à payer, impayée)
+    transactions: invoices.map((inv) => ({
+      id: inv.id,
+      reference: inv.reference,
+      customerId: inv.customerId,
+      customerName: inv.customer.name,
+      amount: inv.amount,
+      currency: 'XOF',
+      status: LEDGER_STATUS[inv.status as keyof typeof LEDGER_STATUS],
+      provider: inv.transactions[0]?.channel ?? inv.subscription.plan.channel,
+      createdAt: (inv.paidAt ?? inv.dueAt).toISOString(),
+      dueAt: inv.dueAt.toISOString(),
+      overdue: inv.status !== 'PAID' && inv.dueAt <= now,
+      description: inv.subscription.plan.title,
+    })),
+    notifications: notifications.map((n) => ({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      desc: n.message,
+      time: n.createdAt.toISOString(),
+      status: NOTIF_STATUS[n.type] ?? 'neutral',
+      read: n.read,
+    })),
+    messages: messages.map((m) => ({ id: m.id, kind: m.kind, customerName: m.customer.name, body: m.body, waLink: m.waLink, createdAt: m.createdAt })),
+  });
+});
+
+// ---------- Membres ----------
+
+const phone = z
+  .string()
+  .trim()
+  .min(1, 'Numéro de téléphone requis')
+  .refine((v) => v.replace(/\D/g, '').length >= 9, 'Numéro de téléphone invalide');
+const customerSchema = z.object({
+  name: z.string().trim().min(2, 'Nom requis').max(120),
+  phone,
+  email: z.union([z.email('Email invalide'), z.literal('')]).optional().transform((v) => v || null),
+});
+
+merchantRouter.post('/customers', async (req, res) => {
+  const body = customerSchema.parse(req.body);
+  const a = actor(req);
+  const customer = await prisma.customer.create({ data: { ...body, merchantId: a.merchantId } });
+  await notify(a.merchantId, { type: 'new_customer', title: 'Nouveau membre', message: `${customer.name} a été ajouté.` });
+  await audit({ ...a, action: 'CUSTOMER_CREATED', entity: 'Customer', entityId: customer.id, metadata: { name: customer.name } });
+  res.status(201).json(customer);
+});
+
+merchantRouter.post('/customers/bulk', async (req, res) => {
+  const rows = z.array(customerSchema).min(1, 'Fichier vide').max(1000, '1000 membres au maximum par import').parse(req.body?.customers);
+  const a = actor(req);
+  const result = await prisma.customer.createMany({ data: rows.map((r) => ({ ...r, merchantId: a.merchantId })) });
+  await notify(a.merchantId, { type: 'new_customer', title: 'Import terminé', message: `${result.count} membre(s) importé(s).` });
+  await audit({ ...a, action: 'CUSTOMERS_IMPORTED', entity: 'Customer', metadata: { count: result.count } });
+  res.status(201).json({ imported: result.count });
+});
+
+async function ownCustomer(merchantId: string, id: string) {
+  const c = await prisma.customer.findFirst({ where: { id, merchantId } });
+  if (!c) throw notFound('Membre');
+  return c;
+}
+
+merchantRouter.patch('/customers/:id', async (req, res) => {
+  const a = actor(req);
+  await ownCustomer(a.merchantId, req.params.id);
+  const body = customerSchema.partial().parse(req.body);
+  const customer = await prisma.customer.update({ where: { id: req.params.id }, data: body });
+  await audit({ ...a, action: 'CUSTOMER_UPDATED', entity: 'Customer', entityId: customer.id });
+  res.json(customer);
+});
+
+merchantRouter.post('/customers/:id/toggle', async (req, res) => {
+  const a = actor(req);
+  const c = await ownCustomer(a.merchantId, req.params.id);
+  const customer = await prisma.customer.update({ where: { id: c.id }, data: { status: c.status === 'active' ? 'inactive' : 'active' } });
+  await audit({ ...a, action: customer.status === 'active' ? 'CUSTOMER_ACTIVATED' : 'CUSTOMER_DEACTIVATED', entity: 'Customer', entityId: c.id });
+  res.json(customer);
+});
+
+// ---------- Plans de paiement (« abonnements » dans l'interface) ----------
+
+const planSchema = z
+  .object({
+    title: z.string().trim().min(2, 'Motif requis').max(120),
+    amount: z.coerce.number().int('Montant entier en FCFA').min(100, 'Montant minimum : 100 FCFA').max(10_000_000),
+    frequency: z.enum(['one_time', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom']),
+    intervalUnit: z.enum(['day', 'week', 'month']).optional().nullable(),
+    intervalValue: z.coerce.number().int().min(1).max(365).optional().nullable(),
+    channel: z.enum(['wave', 'om']),
+    startDate: z.union([z.iso.date(), z.literal('')]).optional(),
+    endDate: z.union([z.iso.date(), z.literal('')]).optional(),
+    customerIds: z.array(z.string()).optional().default([]),
+  })
+  .refine((p) => p.frequency !== 'custom' || (p.intervalUnit && p.intervalValue), 'Intervalle requis pour une fréquence personnalisée');
+
+// Date de début : celle choisie, sinon aujourd'hui ; jamais dans le passé (pas d'arriérés rétroactifs)
+function startOf(dateStr: string | undefined, now: Date): Date {
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 9));
+  if (!dateStr) return today;
+  const d = new Date(`${dateStr}T09:00:00Z`);
+  return d < today ? today : d;
+}
+
+async function enroll(merchantId: string, planId: string, customerIds: string[], anchorAt: Date) {
+  const owned = await prisma.customer.findMany({ where: { merchantId, id: { in: customerIds } }, select: { id: true } });
+  if (owned.length !== new Set(customerIds).size) throw badRequest('Membre inconnu dans la sélection');
+  for (const { id } of owned) {
+    await prisma.subscription.upsert({
+      where: { planId_customerId: { planId, customerId: id } },
+      create: { planId, customerId: id, payToken: randomToken(16), anchorAt, nextBillingAt: anchorAt },
+      update: {},
+    });
+  }
+}
+
+async function planLinks(merchantId: string, planId: string) {
+  const plan = await prisma.plan.findFirst({
+    where: { id: planId, merchantId },
+    include: { merchant: true, subscriptions: { include: { customer: true }, orderBy: { createdAt: 'asc' } } },
+  });
+  if (!plan) throw notFound('Plan');
+  return plan.subscriptions.map((s) => {
+    const body = buildMessage('BIENVENUE', {
+      firstName: s.customer.name.split(' ')[0],
+      businessName: plan.merchant.businessName,
+      planTitle: plan.title,
+      amount: plan.amount,
+      dueAt: s.nextBillingAt ?? s.anchorAt,
+      payToken: s.payToken,
+    });
+    return { subscriptionId: s.id, customerName: s.customer.name, phone: s.customer.phone, status: s.status, link: payLink(s.payToken), message: body, waLink: waLink(s.customer.phone, body) };
+  });
+}
+
+merchantRouter.post('/plans', async (req, res) => {
+  const body = planSchema.parse(req.body);
+  if (body.customerIds.length === 0) throw badRequest('Sélectionnez au moins un membre');
+  const a = actor(req);
+  const anchorAt = startOf(body.startDate, new Date());
+  const plan = await prisma.plan.create({
+    data: {
+      merchantId: a.merchantId,
+      title: body.title,
+      amount: body.amount,
+      frequency: body.frequency,
+      intervalUnit: body.frequency === 'custom' ? body.intervalUnit : null,
+      intervalValue: body.frequency === 'custom' ? body.intervalValue : null,
+      channel: body.channel,
+      startDate: anchorAt,
+      endDate: body.endDate ? new Date(`${body.endDate}T23:59:59Z`) : null,
+    },
+  });
+  await enroll(a.merchantId, plan.id, body.customerIds, anchorAt);
+  // Les échéances proches sont créées tout de suite, sans attendre le prochain cycle horaire
+  await generateInvoices(new Date());
+  await audit({ ...a, action: 'PLAN_CREATED', entity: 'Plan', entityId: plan.id, metadata: { title: plan.title, amount: plan.amount, members: body.customerIds.length } });
+  res.status(201).json({ plan, links: await planLinks(a.merchantId, plan.id) });
+});
+
+merchantRouter.get('/plans/:id/links', async (req, res) => {
+  res.json({ links: await planLinks(merchantIdOf(req), req.params.id) });
+});
+
+merchantRouter.patch('/plans/:id', async (req, res) => {
+  const a = actor(req);
+  const existing = await prisma.plan.findFirst({ where: { id: req.params.id, merchantId: a.merchantId } });
+  if (!existing) throw notFound('Plan');
+  // Le montant et le motif changent pour les prochaines échéances ; le calendrier n'est pas modifié
+  const body = z
+    .object({ title: planSchema.shape.title, amount: planSchema.shape.amount, channel: planSchema.shape.channel, customerIds: z.array(z.string()).optional() })
+    .partial()
+    .parse(req.body);
+  const { customerIds, ...data } = body;
+  const plan = await prisma.plan.update({ where: { id: existing.id }, data });
+  if (customerIds?.length) await enroll(a.merchantId, plan.id, customerIds, startOf(undefined, new Date()));
+  await generateInvoices(new Date());
+  await audit({ ...a, action: 'PLAN_UPDATED', entity: 'Plan', entityId: plan.id, metadata: data });
+  res.json({ plan, links: await planLinks(a.merchantId, plan.id) });
+});
+
+merchantRouter.post('/plans/:id/toggle', async (req, res) => {
+  const a = actor(req);
+  const existing = await prisma.plan.findFirst({ where: { id: req.params.id, merchantId: a.merchantId } });
+  if (!existing) throw notFound('Plan');
+  const status = existing.status === 'active' ? 'paused' : 'active';
+  await prisma.$transaction([
+    prisma.plan.update({ where: { id: existing.id }, data: { status } }),
+    // Les inscriptions suspendues pour impayé restent suspendues
+    prisma.subscription.updateMany({
+      where: { planId: existing.id, status: status === 'paused' ? 'ACTIVE' : 'PAUSED' },
+      data: { status: status === 'paused' ? 'PAUSED' : 'ACTIVE' },
+    }),
+  ]);
+  await audit({ ...a, action: status === 'paused' ? 'PLAN_PAUSED' : 'PLAN_RESUMED', entity: 'Plan', entityId: existing.id });
+  res.json({ status });
+});
+
+// ---------- Relances ----------
+
+async function prepareReminder(merchantId: string, invoiceId: string) {
+  const inv = await prisma.invoice.findFirst({ where: { id: invoiceId, merchantId, status: { in: ['PENDING', 'FAILED'] } }, include: invoiceContextInclude });
+  if (!inv) throw notFound('Échéance à relancer');
+  const body = buildMessage(inv.status === 'FAILED' ? 'SUSPENSION' : inv.dueAt <= new Date() ? 'RELANCE_1' : 'J-1', contextFromInvoice(inv));
+  const link = waLink(inv.customer.phone, body);
+  // Relance manuelle : considérée comme envoyée dès que le marchand ouvre WhatsApp
+  await prisma.outboundMessage.create({
+    data: { merchantId, customerId: inv.customerId, invoiceId: inv.id, kind: 'MANUEL', body, waLink: link, status: 'SENT', sentAt: new Date() },
+  });
+  return { invoiceId: inv.id, customerName: inv.customer.name, amount: inv.amount, waLink: link };
+}
+
+merchantRouter.post('/invoices/:id/remind', async (req, res) => {
+  const a = actor(req);
+  const r = await prepareReminder(a.merchantId, req.params.id);
+  await audit({ ...a, action: 'REMINDER_MANUAL', entity: 'Invoice', entityId: r.invoiceId });
+  res.json(r);
+});
+
+// Relance groupée : toutes les échéances en retard (dues et non payées)
+merchantRouter.post('/invoices/remind-overdue', async (req, res) => {
+  const a = actor(req);
+  const overdue = await prisma.invoice.findMany({
+    where: { merchantId: a.merchantId, status: { in: ['PENDING', 'FAILED'] }, dueAt: { lte: new Date() } },
+    select: { id: true },
+    take: 200,
+  });
+  const reminders = [];
+  for (const { id } of overdue) reminders.push(await prepareReminder(a.merchantId, id));
+  await audit({ ...a, action: 'REMINDER_BULK', entity: 'Invoice', metadata: { count: reminders.length } });
+  res.json({ reminders });
+});
+
+// Messages préparés par le cycle automatique, à envoyer depuis WhatsApp
+merchantRouter.post('/messages/:id/sent', async (req, res) => {
+  const merchantId = merchantIdOf(req);
+  const updated = await prisma.outboundMessage.updateMany({ where: { id: req.params.id, merchantId }, data: { status: 'SENT', sentAt: new Date() } });
+  if (updated.count === 0) throw notFound('Message');
+  res.status(204).end();
+});
+
+// ---------- Notifications ----------
+
+merchantRouter.post('/notifications/read-all', async (req, res) => {
+  await prisma.notification.updateMany({ where: { merchantId: merchantIdOf(req), read: false }, data: { read: true } });
+  res.status(204).end();
+});
+
+// ---------- Paramètres ----------
+
+const settingsSchema = z.object({
+  businessName: z.string().trim().min(2).max(120),
+  email: z.email('Email invalide'),
+  phone: z.string().trim().max(40),
+  address: z.string().trim().max(200),
+  website: z.string().trim().max(200),
+  logo: z.string().max(300_000, 'Logo trop lourd (300 Ko maximum)'),
+  // Clés Wave : envoyées seulement quand le marchand les change ; chaîne vide = suppression
+  waveApiKey: z.string().trim().max(500),
+  waveWebhookSecret: z.string().trim().max(500),
+}).partial();
+
+merchantRouter.patch('/settings', async (req, res) => {
+  const a = actor(req);
+  const { waveApiKey, waveWebhookSecret, ...profile } = settingsSchema.parse(req.body);
+  const data: Record<string, unknown> = { ...profile };
+  if (waveApiKey !== undefined) data.waveApiKeyEnc = waveApiKey ? encryptSecret(waveApiKey, env.APP_ENCRYPTION_KEY) : null;
+  if (waveWebhookSecret !== undefined) data.waveWebhookSecretEnc = waveWebhookSecret ? encryptSecret(waveWebhookSecret, env.APP_ENCRYPTION_KEY) : null;
+  await prisma.merchant.update({ where: { id: a.merchantId }, data });
+  await audit({ ...a, action: 'SETTINGS_UPDATED', entity: 'Merchant', entityId: a.merchantId, metadata: { fields: Object.keys(profile), waveKeysChanged: waveApiKey !== undefined || waveWebhookSecret !== undefined } });
+  res.status(204).end();
+});
+
+// ---------- Historique (journal d'audit) ----------
+
+merchantRouter.get('/history', async (req, res) => {
+  const logs = await prisma.auditLog.findMany({ where: { merchantId: merchantIdOf(req) }, orderBy: { createdAt: 'desc' }, take: 300 });
+  res.json({ logs });
+});
