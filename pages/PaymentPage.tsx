@@ -1,7 +1,10 @@
 
 import React, { useState, useEffect } from 'react';
+import { useMerchantData } from '../hooks/useMerchantData';
+import { PaymentStatus } from '../types';
 
 export const PaymentPage: React.FC = () => {
+  const { addTransaction } = useMerchantData();
   const [method, setMethod] = useState<'wave' | 'om' | null>(null);
   const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'selection' | 'processing' | 'ussd' | 'success'>('selection');
@@ -39,21 +42,17 @@ export const PaymentPage: React.FC = () => {
       setTimeout(() => {
         setStep('success');
 
-        // Save transaction to localStorage for dashboard persistence
-        const newTransaction = {
-          id: Math.random().toString(36).substring(2, 10).toUpperCase(),
+        // Enregistre la transaction dans les données du marchand pour qu'elle apparaisse au tableau de bord
+        addTransaction({
           reference: `FAY-${Math.floor(1000 + Math.random() * 9000)}`,
+          customerId: '',
           customerName: 'Client Externe', // In a real app, this would be linked to the token
           amount: paymentDetails.amount,
-          currency: 'FCFA',
-          status: 'SUCCESS',
-          provider: method,
-          createdAt: new Date().toLocaleString('fr-FR'),
+          currency: 'XOF',
+          status: PaymentStatus.SUCCESS,
+          provider: method!,
           description: paymentDetails.motif
-        };
-
-        const existingTransactions = JSON.parse(localStorage.getItem('fayekou_transactions') || '[]');
-        localStorage.setItem('fayekou_transactions', JSON.stringify([newTransaction, ...existingTransactions]));
+        });
 
         // Also trigger a simulated notification for the merchant
         const existingNotifications = JSON.parse(localStorage.getItem('fayekou_notifications') || '[]');

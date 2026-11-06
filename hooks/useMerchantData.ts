@@ -23,8 +23,8 @@ export const INITIAL_DATA: MerchantData = {
     members: [
         { id: '1', name: 'Malick Sy', phone: '+221 77 450 12 34', email: 'malick@gmail.com', status: 'active', merchantId: '1' },
         { id: '2', name: 'Coumba Kane', phone: '+221 78 123 45 67', email: 'coumba.k@orange.sn', status: 'active', merchantId: '1' },
-        { id: '2', name: 'Gabriel Sarr', phone: '+221 78 123 45 67', email: 'gabriel.s@orange.sn', status: 'active', merchantId: '1' },
-        { id: '2', name: 'cheikh Diop', phone: '+221 78 123 45 67', email: 'cheikhDiop.s@orange.sn', status: 'active', merchantId: '1' },
+        { id: '3', name: 'Gabriel Sarr', phone: '+221 78 123 45 67', email: 'gabriel.s@orange.sn', status: 'active', merchantId: '1' },
+        { id: '4', name: 'cheikh Diop', phone: '+221 78 123 45 67', email: 'cheikhDiop.s@orange.sn', status: 'active', merchantId: '1' },
     ],
     transactions: [
         { id: 'TX-9021', customerName: 'Malick Sy', customerId: '1', amount: 25000, status: PaymentStatus.SUCCESS, createdAt: new Date().toISOString(), provider: 'wave', reference: 'REF-001', currency: 'XOF', description: 'Paiement Mensuel' },
@@ -47,30 +47,59 @@ export const INITIAL_DATA: MerchantData = {
     }
 };
 
-export const useMerchantData = () => {
-    const [data, setData] = useState<MerchantData>(() => {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (!saved) return INITIAL_DATA;
-            const parsed = JSON.parse(saved);
-            // Robust merge to ensure all expected keys exist
-            return {
-                ...INITIAL_DATA,
-                ...parsed,
-                settings: {
-                    ...INITIAL_DATA.settings,
-                    ...(parsed.settings || {})
-                }
-            };
-        } catch (e) {
-            console.error("Error loading merchant data:", e);
-            return INITIAL_DATA;
+// Les anciennes données enregistrées contiennent plusieurs membres avec le même id
+const dedupeMemberIds = (members: Customer[]): Customer[] => {
+    const seen = new Set<string>();
+    return members.map(m => {
+        if (!seen.has(m.id)) {
+            seen.add(m.id);
+            return m;
         }
+        const id = Math.random().toString(36).substring(7);
+        seen.add(id);
+        return { ...m, id };
     });
+};
+
+const loadData = (): MerchantData => {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return INITIAL_DATA;
+        const parsed = JSON.parse(saved);
+        // Robust merge to ensure all expected keys exist
+        const merged: MerchantData = {
+            ...INITIAL_DATA,
+            ...parsed,
+            settings: {
+                ...INITIAL_DATA.settings,
+                ...(parsed.settings || {})
+            }
+        };
+        return { ...merged, members: dedupeMemberIds(merged.members) };
+    } catch (e) {
+        console.error("Error loading merchant data:", e);
+        return INITIAL_DATA;
+    }
+};
+
+export const useMerchantData = () => {
+    const [data, setData] = useState<MerchantData>(loadData);
 
     useEffect(() => {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        const serialized = JSON.stringify(data);
+        if (localStorage.getItem(STORAGE_KEY) !== serialized) {
+            localStorage.setItem(STORAGE_KEY, serialized);
+        }
     }, [data]);
+
+    // Synchronise les onglets : un paiement fait sur /pay/... apparaît dans le tableau de bord ouvert ailleurs
+    useEffect(() => {
+        const onStorage = (e: StorageEvent) => {
+            if (e.key === STORAGE_KEY) setData(loadData());
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, []);
 
     // Actions
     const addMember = (member: Omit<Customer, 'id' | 'merchantId' | 'status'>) => {

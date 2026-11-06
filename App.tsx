@@ -71,7 +71,10 @@ const App: React.FC = () => {
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
   const handleLogin = (role: Role) => {
@@ -143,7 +146,8 @@ const App: React.FC = () => {
                         activePage === 'payments' ? 'Historique Paiements' :
                           activePage === 'reports' ? 'Rapports' :
                             activePage === 'notifications' ? 'Alertes Système' :
-                              activePage}
+                              activePage === 'history' ? 'Historique' :
+                                activePage}
               </h1>
               {user?.roleName && (
                 <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-black uppercase rounded-full border border-blue-100">
@@ -242,6 +246,7 @@ const App: React.FC = () => {
           {activePage === 'payments' && <Payments />}
           {activePage === 'reports' && <Reports />}
           {activePage === 'notifications' && <NotificationsPage />}
+          {activePage === 'history' && <History />}
           {activePage === 'admin' && user?.role === Role.ADMIN && <AdminPanel />}
           {activePage === 'settings' && <Settings />}
           {activePage === 'roles' && user?.role === Role.ADMIN && <AdminPanel initialTab="roles" />}

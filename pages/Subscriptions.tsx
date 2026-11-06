@@ -76,7 +76,8 @@ export const Subscriptions: React.FC = () => {
       return;
     }
 
-    const token = btoa(`${formData.title}-${Date.now()}`).substring(0, 8);
+    // btoa plante sur les caractères hors Latin-1 (’, emojis…) : jeton indépendant du titre
+    const token = `${Date.now().toString(36)}${Math.random().toString(36).substring(2, 6)}`;
     const link = `${window.location.origin}/pay/${token}`;
     const amountFormatted = parseInt(formData.amount).toLocaleString();
 
@@ -344,7 +345,7 @@ export const Subscriptions: React.FC = () => {
 
               <div className="p-8 bg-slate-50/80 border-t border-slate-100 flex gap-4">
                 <Button variant="outline" onClick={() => setIsModalOpen(false)} className="flex-1 py-6 rounded-2xl">Annuler</Button>
-                <Button variant="secondary" onClick={handleCreate} className="flex-[2] py-6 text-lg rounded-2xl">Générer Lien & Message</Button>
+                <Button variant="secondary" onClick={handleCreateOrUpdate} className="flex-[2] py-6 text-lg rounded-2xl">Générer Lien & Message</Button>
               </div>
             </div>
           </div>
