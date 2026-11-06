@@ -1,0 +1,7 @@
+{
+  "name": "FAYEEKU SaaS Fintech",
+  "description": "Plateforme sénégalaise de planification et automatisation de paiements récurrents via Wave et Orange Money.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
