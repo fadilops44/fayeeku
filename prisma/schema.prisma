@@ -79,6 +79,7 @@ enum TransactionStatus {
   PENDING
   SUCCESS
   FAILED
+  CANCELLED // encaissement en espèces annulé par le marchand (erreur de saisie)
 }
 
 enum PaymentProviderKind {
@@ -261,6 +262,10 @@ model Transaction {
   // Paiement en espèces : utilisateur qui l'a saisi et commentaire éventuel
   recordedBy     String?
   note           String?
+  // Annulation d'un encaissement en espèces : jamais supprimé, gardé avec son motif
+  cancelledAt    DateTime?
+  cancelledBy    String?
+  cancelReason   String?
   completedAt    DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt

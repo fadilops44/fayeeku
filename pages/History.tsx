@@ -31,6 +31,8 @@ const ACTIONS: Record<string, [string, ActivityLog['type'], ActivityLog['status'
   PAYMENT_STARTED: ['Paiement initié', 'PAYMENT', 'INFO'],
   PAYMENT_SUCCEEDED: ['Paiement reçu', 'PAYMENT', 'SUCCESS'],
   PAYMENT_FAILED: ['Paiement refusé', 'PAYMENT', 'FAILED'],
+  CASH_PAYMENT_RECORDED: ['Paiement en espèces', 'PAYMENT', 'SUCCESS'],
+  CASH_PAYMENT_CANCELLED: ['Encaissement annulé', 'PAYMENT', 'WARNING'],
   REMINDER_MANUAL: ['Relance envoyée', 'PAYMENT', 'INFO'],
   REMINDER_BULK: ['Relance groupée', 'PAYMENT', 'INFO'],
   SUBSCRIPTION_SUSPENDED: ['Inscription suspendue', 'PAYMENT', 'FAILED'],
@@ -54,6 +56,7 @@ const ACTIONS: Record<string, [string, ActivityLog['type'], ActivityLog['status'
 function describe(log: AuditLog): string {
   const m = log.metadata ?? {};
   if (log.action === 'SETTINGS_UPDATED') return m.waveKeysChanged ? 'Clés Wave modifiées' : `Champs : ${(m.fields ?? []).join(', ')}`;
+  if (log.action === 'CASH_PAYMENT_CANCELLED') return `${m.reference ?? ''} — motif : ${m.reason ?? 'non précisé'}`;
   if (log.action === 'PAYMENT_FAILED') return `${m.reference ?? ''} — ${m.reason ?? 'refusé'}`;
   if (log.action === 'PAYMENT_STARTED') return `${m.reference ?? ''} via ${m.channel === 'om' ? 'Orange Money' : 'Wave'}${m.provider === 'simulator' ? ' (simulé)' : ''}`;
   if (m.title) return String(m.title);

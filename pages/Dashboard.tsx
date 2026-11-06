@@ -4,11 +4,13 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { StatCard, Button, ConfirmationModal, Toast, cn } from '../components/ui';
 import { useMerchantData, Reminder } from '../hooks/useMerchantData';
 import { api, errorMessage } from '../services/api';
-import { PaymentStatus } from '../types';
+import { collectedPayments } from '../services/collected';
+import { PaymentStatus, Transaction } from '../types';
 
 const DAY = 86_400_000;
 const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const remainingOf = (t: Transaction) => Math.max(0, t.amount - t.amountPaid);
 
 export const Dashboard: React.FC<{ onNavigate?: (page: string) => void }> = ({ onNavigate }) => {
   const { transactions, members, bulkRelancerPayments } = useMerchantData();
@@ -25,14 +27,14 @@ export const Dashboard: React.FC<{ onNavigate?: (page: string) => void }> = ({ o
 
   const stats = useMemo(() => {
     const now = new Date();
-    const paid = transactions.filter(t => t.status === PaymentStatus.SUCCESS);
+    const paid = collectedPayments(transactions);
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const inRange = (iso: string, from: Date, to: Date) => { const d = new Date(iso); return d >= from && d < to; };
-    const monthRevenue = paid.filter(t => inRange(t.createdAt, monthStart, now)).reduce((s, t) => s + t.amount, 0);
+    const monthRevenue = paid.filter(t => inRange(t.paidAt, monthStart, now)).reduce((s, t) => s + t.amount, 0);
     // Comparaison au même nombre de jours du mois précédent
     const prevSamePoint = new Date(prevMonthStart.getTime() + (now.getTime() - monthStart.getTime()));
-    const prevRevenue = paid.filter(t => inRange(t.createdAt, prevMonthStart, prevSamePoint)).reduce((s, t) => s + t.amount, 0);
+    const prevRevenue = paid.filter(t => inRange(t.paidAt, prevMonthStart, prevSamePoint)).reduce((s, t) => s + t.amount, 0);
     const revenueChange = prevRevenue ? Math.round(((monthRevenue - prevRevenue) / prevRevenue) * 100) : null;
 
     const upcoming = transactions.filter(t => t.status === PaymentStatus.PENDING && !t.overdue);
@@ -43,7 +45,7 @@ export const Dashboard: React.FC<{ onNavigate?: (page: string) => void }> = ({ o
     const days = [...Array(7)].map((_, i) => startOfDay(new Date(now.getTime() - (6 - i) * DAY)));
     const weekly = days.map(d => {
       const next = new Date(d.getTime() + DAY);
-      const dayPaid = paid.filter(t => inRange(t.createdAt, d, next));
+      const dayPaid = paid.filter(t => inRange(t.paidAt, d, next));
       return {
         name: d.toLocaleDateString('fr-FR', { weekday: 'short' }),
         amount: dayPaid.reduce((s, t) => s + t.amount, 0),
@@ -52,12 +54,12 @@ export const Dashboard: React.FC<{ onNavigate?: (page: string) => void }> = ({ o
       };
     });
 
-    const waveCount = paid.filter(t => t.provider === 'wave').length;
-    const omCount = paid.filter(t => t.provider === 'om').length;
-    const totalOps = waveCount + omCount;
+    const countOf = (channel: string) => paid.filter(t => t.channel === channel).length;
+    const totalOps = paid.length;
     const operators = [
-      { name: 'Wave', value: totalOps ? Math.round((waveCount / totalOps) * 100) : 0, color: '#2563eb' },
-      { name: 'Orange Money', value: totalOps ? Math.round((omCount / totalOps) * 100) : 0, color: '#f97316' },
+      { name: 'Wave', value: totalOps ? Math.round((countOf('wave') / totalOps) * 100) : 0, color: '#2563eb' },
+      { name: 'Orange Money', value: totalOps ? Math.round((countOf('om') / totalOps) * 100) : 0, color: '#f97316' },
+      { name: 'Espèces', value: totalOps ? Math.round((countOf('cash') / totalOps) * 100) : 0, color: '#64748b' },
     ];
 
     const activity = [...transactions]
@@ -67,8 +69,9 @@ export const Dashboard: React.FC<{ onNavigate?: (page: string) => void }> = ({ o
 
     return {
       monthRevenue, revenueChange, upcoming, overdue, newMembers, weekly, operators, totalOps, activity,
-      upcomingAmount: upcoming.reduce((s, t) => s + t.amount, 0),
-      overdueAmount: overdue.reduce((s, t) => s + t.amount, 0),
+      // Ce qui reste vraiment à recevoir : les versements déjà reçus sont déduits
+      upcomingAmount: upcoming.reduce((s, t) => s + remainingOf(t), 0),
+      overdueAmount: overdue.reduce((s, t) => s + remainingOf(t), 0),
     };
   }, [transactions, members]);
 

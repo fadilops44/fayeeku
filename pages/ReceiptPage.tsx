@@ -16,6 +16,7 @@ interface Receipt {
   planTitle: string;
   invoice: { reference: string; amount: number; dueAt: string };
   remainingAfter: number;
+  cancelled: { at: string; reason: string | null } | null;
 }
 
 const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
@@ -66,16 +67,30 @@ export const ReceiptPage: React.FC<{ token: string }> = ({ token }) => {
         {receipt && (
           <div className="p-10 space-y-8">
             <div className="text-center space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 rounded-full border border-emerald-100">
-                <span className="text-emerald-600 font-black text-xs">✓</span>
-                <span className="text-[10px] font-black text-emerald-700 uppercase tracking-widest">Reçu authentique</span>
-              </div>
+              {receipt.cancelled ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-rose-50 rounded-full border border-rose-100">
+                  <span className="text-rose-600 font-black text-xs">✕</span>
+                  <span className="text-[10px] font-black text-rose-700 uppercase tracking-widest">Reçu annulé</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 rounded-full border border-emerald-100">
+                  <span className="text-emerald-600 font-black text-xs">✓</span>
+                  <span className="text-[10px] font-black text-emerald-700 uppercase tracking-widest">Reçu authentique</span>
+                </div>
+              )}
               <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">{receipt.merchant.businessName}</p>
-              <h3 className="text-5xl font-black text-slate-900 tracking-tighter">
+              <h3 className={`text-5xl font-black tracking-tighter ${receipt.cancelled ? 'text-slate-300 line-through' : 'text-slate-900'}`}>
                 {receipt.amount.toLocaleString('fr-FR')} <span className="text-xl text-slate-300 font-medium">CFA</span>
               </h3>
               <p className="text-[10px] font-mono font-bold text-slate-400">{receipt.reference}</p>
             </div>
+
+            {receipt.cancelled && (
+              <p className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-100 rounded-2xl px-4 py-3 text-center">
+                Ce paiement a été annulé par l’établissement le {dateFr(receipt.cancelled.at, true)}. Il n’est pas valable comme preuve de paiement.
+                {receipt.cancelled.reason && <><br />Motif : {receipt.cancelled.reason}</>}
+              </p>
+            )}
 
             {receipt.simulated && (
               <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 text-center">

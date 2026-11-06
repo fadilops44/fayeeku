@@ -114,6 +114,8 @@ function useMerchantDataSource(enabled: boolean) {
     getPlanLinks: (id: string) => api<{ links: PlanLink[] }>(`/merchant/plans/${id}/links`).then((r) => r.links),
     recordCashPayment: (invoiceId: string, p: { amount: number; note?: string }) =>
       run(() => api<CashPayment>(`/merchant/invoices/${invoiceId}/cash`, { method: 'POST', body: p }))(),
+    cancelCashPayment: (paymentId: string, reason: string) =>
+      run(() => api<{ reference: string; remaining: number; reopened: boolean }>(`/merchant/payments/${paymentId}/cancel`, { method: 'POST', body: { reason } }))(),
     relancerPayment: (invoiceId: string) => run(() => api<Reminder>(`/merchant/invoices/${invoiceId}/remind`, { method: 'POST' }))(),
     bulkRelancerPayments: () => run(() => api<{ reminders: Reminder[] }>('/merchant/invoices/remind-overdue', { method: 'POST' }).then((r) => r.reminders))(),
     markMessageSent: (id: string) => run(() => api(`/merchant/messages/${id}/sent`, { method: 'POST' }))(),

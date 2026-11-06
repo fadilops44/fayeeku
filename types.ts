@@ -75,13 +75,16 @@ export interface Transaction {
   receipts: Receipt[];
 }
 
-// Reçu d'un versement réussi, consultable sur /recu/<token>
+// Reçu d'un versement, consultable sur /recu/<token>. `cancelled` : encaissement en espèces annulé
 export interface Receipt {
+  id: string;
   reference: string;
   amount: number;
   channel: 'wave' | 'om' | 'cash';
   token: string | null;
   paidAt: string;
+  recordedBy: string | null;
+  cancelled: { at: string; by: string | null; reason: string | null } | null;
 }
 
 // Plan de paiement (appelé « abonnement » dans l'interface)

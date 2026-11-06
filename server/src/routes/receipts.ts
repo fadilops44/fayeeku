@@ -9,6 +9,7 @@ import { receiptLink } from '../services/messages';
 // Reçus publics /recu/<receiptToken>. Le jeton aléatoire (128 bits) fait office de clé, comme pour
 // les liens de paiement. Le QR code imprimé sur le PDF renvoie vers la page de vérification :
 // un reçu falsifié n'a pas de jeton valide, la page affiche alors « reçu introuvable ».
+// Un encaissement annulé garde son reçu, marqué « annulé » avec le motif, pour qu'on ne puisse pas s'en servir.
 export const receiptsRouter = Router();
 
 receiptsRouter.use(rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false }));
@@ -20,7 +21,7 @@ async function loadReceipt(token: string) {
     where: { receiptToken: token },
     include: { merchant: true, invoice: { include: { customer: true, subscription: { include: { plan: true } } } } },
   });
-  if (!tx || tx.status !== 'SUCCESS' || !tx.completedAt) throw notFound('Reçu');
+  if (!tx || !['SUCCESS', 'CANCELLED'].includes(tx.status) || !tx.completedAt) throw notFound('Reçu');
   // Reste à payer juste après ce versement (et non aujourd'hui) : le reçu ne change pas dans le temps
   const paidSoFar = await prisma.transaction.aggregate({
     where: { invoiceId: tx.invoiceId, status: 'SUCCESS', completedAt: { lte: tx.completedAt } },
@@ -40,6 +41,7 @@ async function loadReceipt(token: string) {
     invoice: { reference: inv.reference, amount: inv.amount, dueAt: inv.dueAt },
     remainingAfter: Math.max(0, inv.amount - (paidSoFar._sum.amount ?? 0)),
     verifyUrl: receiptLink(token),
+    cancelled: tx.status === 'CANCELLED' ? { at: tx.cancelledAt, reason: tx.cancelReason } : null,
   };
 }
 
@@ -81,6 +83,11 @@ receiptsRouter.get('/:token/pdf', async (req, res) => {
   doc.moveDown(2).font('Helvetica-Bold').fontSize(11).fillColor('#2563eb').text('REÇU DE PAIEMENT', left, 110);
   doc.font('Helvetica').fontSize(8).fillColor('#64748b').text(`N° ${r.reference} — émis le ${date(r.paidAt, true)}`);
 
+  if (r.cancelled) {
+    doc.moveDown(0.6).font('Helvetica-Bold').fontSize(11).fillColor('#e11d48')
+      .text(`REÇU ANNULÉ le ${date(r.cancelled.at!, true)} — ce paiement n’est pas valable.`)
+      .font('Helvetica').fontSize(8).text(`Motif : ${r.cancelled.reason ?? 'non précisé'}`);
+  }
   if (r.simulated) {
     doc.moveDown(0.6).font('Helvetica-Bold').fontSize(8).fillColor('#b45309').text('DÉMONSTRATION — paiement simulé, aucun argent n’a été versé.');
   }
@@ -102,8 +109,8 @@ receiptsRouter.get('/:token/pdf', async (req, res) => {
 
   y += 6;
   doc.roundedRect(left, y, width, 46, 8).fill('#f1f5f9');
-  doc.font('Helvetica').fontSize(9).fillColor('#64748b').text('Montant reçu', left + 14, y + 10);
-  doc.font('Helvetica-Bold').fontSize(18).fillColor('#059669').text(fcfa(r.amount), left + 14, y + 22);
+  doc.font('Helvetica').fontSize(9).fillColor('#64748b').text(r.cancelled ? 'Montant annulé' : 'Montant reçu', left + 14, y + 10);
+  doc.font('Helvetica-Bold').fontSize(18).fillColor(r.cancelled ? '#94a3b8' : '#059669').text(fcfa(r.amount), left + 14, y + 22);
 
   const qrSize = 92;
   const qrY = y + 66;

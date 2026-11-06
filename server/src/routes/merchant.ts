@@ -7,7 +7,7 @@ import { prisma } from '../lib/prisma';
 import { merchantIdOf, requireAuth, requireRole } from '../middlewares/auth';
 import { audit, notify } from '../services/audit';
 import { generateInvoices } from '../services/billing';
-import { recordCashPayment } from '../services/payments';
+import { cancelCashPayment, recordCashPayment } from '../services/payments';
 import { nextBillingDate } from '../lib/schedule';
 import { buildMessage, contextFromInvoice, invoiceContextInclude, payLink, waLink } from '../services/messages';
 
@@ -47,7 +47,11 @@ merchantRouter.get('/overview', async (req, res) => {
       include: {
         customer: { select: { name: true } },
         subscription: { select: { plan: { select: { title: true, channel: true } } } },
-        transactions: { where: { status: 'SUCCESS' }, orderBy: { completedAt: 'desc' }, select: { channel: true, reference: true, amount: true, receiptToken: true, completedAt: true } },
+        transactions: {
+          where: { status: { in: ['SUCCESS', 'CANCELLED'] } },
+          orderBy: { completedAt: 'desc' },
+          select: { id: true, status: true, channel: true, reference: true, amount: true, receiptToken: true, completedAt: true, recordedBy: true, cancelledAt: true, cancelledBy: true, cancelReason: true },
+        },
       },
     }),
     prisma.notification.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' }, take: 50 }),
@@ -111,7 +115,9 @@ merchantRouter.get('/overview', async (req, res) => {
       };
     }),
     // Une ligne par échéance : c'est ce que le marchand suit (payée, à payer, impayée)
-    transactions: invoices.map((inv) => ({
+    transactions: invoices.map((inv) => {
+      const succeeded = inv.transactions.filter((t) => t.status === 'SUCCESS');
+      return {
       id: inv.id,
       reference: inv.reference,
       customerId: inv.customerId,
@@ -120,14 +126,25 @@ merchantRouter.get('/overview', async (req, res) => {
       amountPaid: inv.amountPaid,
       currency: 'XOF',
       status: LEDGER_STATUS[inv.status as keyof typeof LEDGER_STATUS],
-      provider: inv.transactions[0]?.channel ?? inv.subscription.plan.channel,
+      provider: succeeded[0]?.channel ?? inv.subscription.plan.channel,
       createdAt: (inv.paidAt ?? inv.dueAt).toISOString(),
       dueAt: inv.dueAt.toISOString(),
       overdue: inv.status !== 'PAID' && inv.dueAt <= now,
       description: inv.subscription.plan.title,
-      // Un reçu par versement réussi (Wave, Orange Money ou espèces), du plus récent au plus ancien
-      receipts: inv.transactions.map((t) => ({ reference: t.reference, amount: t.amount, channel: t.channel, token: t.receiptToken, paidAt: t.completedAt })),
-    })),
+      // Un reçu par versement (Wave, Orange Money ou espèces), du plus récent au plus ancien.
+      // Les encaissements annulés restent dans la liste, marqués comme tels.
+      receipts: inv.transactions.map((t) => ({
+        id: t.id,
+        reference: t.reference,
+        amount: t.amount,
+        channel: t.channel,
+        token: t.receiptToken,
+        paidAt: t.completedAt,
+        recordedBy: t.recordedBy,
+        cancelled: t.status === 'CANCELLED' ? { at: t.cancelledAt, by: t.cancelledBy, reason: t.cancelReason } : null,
+      })),
+      };
+    }),
     notifications: notifications.map((n) => ({
       id: n.id,
       type: n.type,
@@ -370,6 +387,16 @@ merchantRouter.post('/invoices/:id/cash', async (req, res) => {
   const a = actor(req);
   const body = cashSchema.parse(req.body);
   res.status(201).json(await recordCashPayment(a.merchantId, req.params.id, body, { id: a.userId, name: a.actor }));
+});
+
+const cancelSchema = z.object({
+  reason: z.string({ error: 'Motif requis' }).trim().min(3, 'Indiquez le motif de l’annulation (3 caractères minimum)').max(200, 'Motif trop long (200 caractères maximum)'),
+});
+
+merchantRouter.post('/payments/:id/cancel', async (req, res) => {
+  const a = actor(req);
+  const { reason } = cancelSchema.parse(req.body);
+  res.json(await cancelCashPayment(a.merchantId, req.params.id, reason, { id: a.userId, name: a.actor }));
 });
 
 // Messages préparés par le cycle automatique, à envoyer depuis WhatsApp

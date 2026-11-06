@@ -4,6 +4,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { StatCard, Button } from '../components/ui';
 import { useMerchantData } from '../hooks/useMerchantData';
 import { PaymentStatus } from '../types';
+import { collectedPayments } from '../services/collected';
 
 // Échappe une valeur pour le format CSV (guillemets, virgules, retours à la ligne)
 const csvCell = (v: unknown) => {
@@ -19,6 +20,8 @@ export const Reports: React.FC = () => {
     const report = useMemo(() => {
         const now = new Date();
         const paid = transactions.filter(tx => tx.status === PaymentStatus.SUCCESS);
+        // Montants encaissés : chaque versement à sa date, y compris partiel ou en espèces
+        const collected = collectedPayments(transactions);
         // Échéances arrivées à terme : payées, impayées, ou à payer mais déjà en retard
         const due = transactions.filter(tx => tx.status !== PaymentStatus.PENDING || tx.overdue);
         const recoveryRate = due.length ? (paid.length / due.length) * 100 : null;
@@ -28,28 +31,29 @@ export const Reports: React.FC = () => {
             const end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
             return {
                 name: start.toLocaleDateString('fr-FR', { month: 'short' }),
-                amount: paid.filter(t => { const d = new Date(t.createdAt); return d >= start && d < end; }).reduce((s, t) => s + t.amount, 0),
+                amount: collected.filter(t => { const d = new Date(t.paidAt); return d >= start && d < end; }).reduce((s, t) => s + t.amount, 0),
             };
         });
         const [prev, current] = months.slice(-2);
         const growth = prev.amount ? ((current.amount - prev.amount) / prev.amount) * 100 : null;
-        const payers = new Set(paid.map(t => t.customerId)).size;
-        const totalPaid = paid.reduce((s, t) => s + t.amount, 0);
+        const payers = new Set(collected.map(t => t.customerId)).size;
+        const totalPaid = collected.reduce((s, t) => s + t.amount, 0);
 
         return { months, growth, recoveryRate, averagePerPayer: payers ? Math.round(totalPaid / payers) : 0, payers };
     }, [transactions]);
 
     const handleExport = () => {
-        const headers = ['Référence', 'Membre', 'Motif', 'Montant (FCFA)', 'Statut', 'Échéance', 'Payé le', 'Canal'];
+        const headers = ['Référence', 'Membre', 'Motif', 'Montant (FCFA)', 'Déjà versé (FCFA)', 'Statut', 'Échéance', 'Payé le', 'Canal'];
         const rows = transactions.map(tx => [
             tx.reference,
             tx.customerName,
             tx.description,
             tx.amount,
-            STATUS_FR[tx.status] ?? tx.status,
+            tx.amountPaid,
+            tx.status !== PaymentStatus.SUCCESS && tx.amountPaid > 0 ? 'Partiel' : STATUS_FR[tx.status] ?? tx.status,
             tx.dueAt ? new Date(tx.dueAt).toLocaleDateString('fr-FR') : '',
             tx.status === PaymentStatus.SUCCESS ? new Date(tx.createdAt).toLocaleString('fr-FR') : '',
-            tx.provider === 'om' ? 'Orange Money' : 'Wave',
+            tx.provider === 'om' ? 'Orange Money' : tx.provider === 'cash' ? 'Espèces' : 'Wave',
         ]);
         // Point-virgule et BOM UTF-8 : le fichier s'ouvre correctement dans Excel en français
         const csvContent = '﻿' + [headers, ...rows].map(r => r.map(csvCell).join(';')).join('\n');

@@ -22,11 +22,14 @@ adminRouter.get('/overview', async (_req, res) => {
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { customers: true, plans: true } } },
     }),
-    prisma.invoice.aggregate({ where: { status: 'PAID' }, _sum: { amount: true } }),
+    // Volume = versements réussis (partiels et espèces compris), à la date où ils sont reçus
+    prisma.transaction.aggregate({ where: { status: 'SUCCESS' }, _sum: { amount: true } }),
     prisma.transaction.groupBy({ by: ['status'], _count: true }),
-    prisma.invoice.findMany({ where: { status: 'PAID', paidAt: { gte: since } }, select: { amount: true, paidAt: true } }),
+    prisma.transaction.findMany({ where: { status: 'SUCCESS', completedAt: { gte: since } }, select: { amount: true, completedAt: true } }),
   ]);
-  const volumes = await prisma.invoice.groupBy({ by: ['merchantId'], where: { status: 'PAID' }, _sum: { amount: true } });
+  // La commission ne porte que sur les paiements Wave / Orange Money : les espèces ne passent pas par Fayeeku
+  const digital = await prisma.transaction.aggregate({ where: { status: 'SUCCESS', provider: { not: 'manual' } }, _sum: { amount: true } });
+  const volumes = await prisma.transaction.groupBy({ by: ['merchantId'], where: { status: 'SUCCESS' }, _sum: { amount: true } });
   const volumeOf = new Map(volumes.map((v) => [v.merchantId, v._sum.amount ?? 0]));
 
   const succeeded = txByStatus.find((t) => t.status === 'SUCCESS')?._count ?? 0;
@@ -38,7 +41,7 @@ adminRouter.get('/overview', async (_req, res) => {
     const key = d.toISOString().slice(0, 10);
     return {
       name: d.toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }),
-      value: recentPaid.filter((p) => p.paidAt!.toISOString().slice(0, 10) === key).reduce((s, p) => s + p.amount, 0),
+      value: recentPaid.filter((p) => p.completedAt!.toISOString().slice(0, 10) === key).reduce((s, p) => s + p.amount, 0),
     };
   });
 
@@ -48,7 +51,7 @@ adminRouter.get('/overview', async (_req, res) => {
       activeMerchants: merchants.filter((m) => m.status === 'ACTIVE').length,
       totalMerchants: merchants.length,
       successRate: succeeded + failed ? Math.round((succeeded / (succeeded + failed)) * 1000) / 10 : null,
-      platformRevenue: Math.round(gmv * PLATFORM_FEE_RATE),
+      platformRevenue: Math.round((digital._sum.amount ?? 0) * PLATFORM_FEE_RATE),
     },
     volume: days,
     merchants: merchants.map((m) => ({

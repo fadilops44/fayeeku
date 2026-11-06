@@ -225,3 +225,35 @@ export async function recordCashPayment(
     return { reference: tx.reference, receiptUrl: receiptLink(tx.receiptToken!), receiptMessage: receipt, remaining: settled.remaining, fullyPaid: settled.fullyPaid };
   });
 }
+
+// Annulation d'un encaissement en espèces saisi par erreur. Le paiement n'est jamais supprimé :
+// il passe à CANCELLED avec son motif, son reçu affiche « annulé » et l'historique garde la trace.
+// Seuls les paiements en espèces s'annulent ici : un paiement Wave se rembourse depuis Wave.
+export async function cancelCashPayment(merchantId: string, transactionId: string, reason: string, user: { id: string; name: string }) {
+  return prisma.$transaction(async (db) => {
+    const found = await db.transaction.findFirst({ where: { id: transactionId, merchantId }, select: { invoiceId: true } });
+    if (!found) throw notFound('Paiement');
+    await db.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${found.invoiceId} FOR UPDATE`;
+    // Relu après le verrou : deux annulations simultanées ne retirent le montant qu'une fois
+    const tx = await db.transaction.findUniqueOrThrow({ where: { id: transactionId }, include: { invoice: { include: { customer: true } } } });
+    if (tx.provider !== 'manual') throw badRequest('Seul un paiement en espèces peut être annulé ici. Un paiement Wave ou Orange Money se rembourse depuis le compte de l’opérateur.');
+    if (tx.status !== 'SUCCESS') throw badRequest('Ce paiement est déjà annulé.');
+
+    const now = new Date();
+    const inv = tx.invoice;
+    const amountPaid = Math.max(0, inv.amountPaid - tx.amount);
+    const reopened = inv.status === 'PAID' && amountPaid < inv.amount;
+    await db.transaction.update({ where: { id: tx.id }, data: { status: 'CANCELLED', cancelledAt: now, cancelledBy: user.name, cancelReason: reason } });
+    // L'échéance redevient à payer ; le cycle de facturation reprend les relances et, si besoin, la suspension
+    await db.invoice.update({ where: { id: inv.id }, data: { amountPaid, ...(reopened && { status: 'PENDING', paidAt: null }) } });
+    // Le reçu de ce versement ne doit plus partir s'il était encore en attente d'envoi
+    if (tx.receiptToken) {
+      await db.outboundMessage.deleteMany({ where: { invoiceId: inv.id, kind: 'RECU', status: 'TO_SEND', body: { contains: tx.receiptToken } } });
+    }
+
+    const remaining = Math.max(0, inv.amount - amountPaid);
+    await notify(merchantId, { type: 'system', title: 'Encaissement annulé', message: `Le paiement en espèces ${tx.reference} de ${inv.customer.name} (${fcfa(tx.amount)}) a été annulé par ${user.name} : ${reason}` }, db);
+    await audit({ merchantId, userId: user.id, actor: user.name, action: 'CASH_PAYMENT_CANCELLED', entity: 'Transaction', entityId: tx.id, metadata: { reference: tx.reference, invoice: inv.reference, amount: tx.amount, reason, remaining } }, db);
+    return { reference: tx.reference, remaining, reopened };
+  });
+}

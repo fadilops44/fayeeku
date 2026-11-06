@@ -373,6 +373,83 @@ describe('Paiement en plusieurs fois (EF-16)', () => {
   });
 });
 
+describe('Annulation d’un encaissement et montants encaissés (EF-17)', () => {
+  it('annuler des espèces : échéance de nouveau à payer, reçu marqué annulé, trace gardée', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token, 5000);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 5000 });
+    const tx = await prisma.transaction.findFirstOrThrow();
+    expect(await prisma.outboundMessage.count({ where: { kind: 'RECU', status: 'TO_SEND' } })).toBe(1);
+
+    const noReason = await request(app).post(`/api/merchant/payments/${tx.id}/cancel`).set(auth(a.token)).send({});
+    expect(noReason.status).toBe(400);
+    expect(JSON.stringify(noReason.body)).toContain('Motif requis');
+
+    const res = await request(app).post(`/api/merchant/payments/${tx.id}/cancel`).set(auth(a.token)).send({ reason: 'montant mal saisi' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ remaining: 5000, reopened: true });
+    expect(await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).toMatchObject({ status: 'PENDING', amountPaid: 0, paidAt: null });
+    expect(await prisma.transaction.findUniqueOrThrow({ where: { id: tx.id } })).toMatchObject({ status: 'CANCELLED', cancelledBy: 'Gérant Test', cancelReason: 'montant mal saisi' });
+    // Le reçu préparé pour WhatsApp n'est plus envoyé ; l'historique garde l'annulation
+    expect(await prisma.outboundMessage.count({ where: { kind: 'RECU', status: 'TO_SEND' } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'CASH_PAYMENT_CANCELLED' } })).toBe(1);
+
+    const receipt = await request(app).get(`/api/receipts/${tx.receiptToken}`);
+    expect(receipt.status).toBe(200);
+    expect(receipt.body.cancelled).toMatchObject({ reason: 'montant mal saisi' });
+    expect((await request(app).get(`/api/receipts/${tx.receiptToken}/pdf`)).status).toBe(200);
+
+    const overview = await request(app).get('/api/merchant/overview').set(auth(a.token));
+    expect(overview.body.transactions[0]).toMatchObject({ status: 'PENDING', amountPaid: 0 });
+    expect(overview.body.transactions[0].receipts[0].cancelled).toMatchObject({ by: 'Gérant Test', reason: 'montant mal saisi' });
+
+    // Une seconde annulation ne retire rien de plus ; l'échéance peut être encaissée de nouveau
+    expect((await request(app).post(`/api/merchant/payments/${tx.id}/cancel`).set(auth(a.token)).send({ reason: 'doublon' })).status).toBe(400);
+    expect((await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 5000 })).status).toBe(201);
+  });
+
+  it('un paiement Wave ne s’annule pas ici, et un marchand ne peut pas annuler celui d’un autre', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const b = await registerMerchant('Marchand B', 'b@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 5000);
+    const checkout = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' });
+    await signedWebhook(completedEvent(checkout.body.transactionId, 5000));
+
+    const wave = await request(app).post(`/api/merchant/payments/${checkout.body.transactionId}/cancel`).set(auth(a.token)).send({ reason: 'essai' });
+    expect(wave.status).toBe(400);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { status: 'PENDING', amountPaid: 0 } });
+    await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 2000 });
+    const cash = await prisma.transaction.findFirstOrThrow({ where: { provider: 'manual' } });
+    expect((await request(app).post(`/api/merchant/payments/${cash.id}/cancel`).set(auth(b.token)).send({ reason: 'essai' })).status).toBe(404);
+    expect((await prisma.transaction.findUniqueOrThrow({ where: { id: cash.id } })).status).toBe('SUCCESS');
+  });
+
+  it('console d’administration : les versements partiels comptent, les annulés non, la commission exclut les espèces', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 10_000, true);
+    const partial = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 4000 });
+    await signedWebhook(completedEvent(partial.body.transactionId, 4000));
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 1000 });
+    await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 3000 });
+    const wrong = await prisma.transaction.findFirstOrThrow({ where: { provider: 'manual', amount: 3000 } });
+    await request(app).post(`/api/merchant/payments/${wrong.id}/cancel`).set(auth(a.token)).send({ reason: 'erreur' });
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status).toBe('PENDING');
+
+    const { hashPassword } = await import('../../src/services/auth');
+    await prisma.user.create({ data: { email: 'admin@test.sn', name: 'Admin', role: 'ADMIN', passwordHash: await hashPassword('MotDePasse-123') } });
+    const login = await request(app).post('/api/auth/login').send({ email: 'admin@test.sn', password: 'MotDePasse-123' });
+    const overview = await request(app).get('/api/admin/overview').set(auth(login.body.accessToken));
+    expect(overview.status).toBe(200);
+    // 4 000 (Wave, partiel) + 1 000 (espèces) ; les 3 000 annulés ne comptent pas
+    expect(overview.body.stats.gmv).toBe(5000);
+    expect(overview.body.stats.platformRevenue).toBe(Math.round(4000 * 0.015));
+    expect(overview.body.volume.reduce((s: number, d: { value: number }) => s + d.value, 0)).toBe(5000);
+  });
+});
+
 // En dernier : le limiteur de connexion, une fois déclenché, bloquerait les tests suivants
 describe('Limitation des tentatives de connexion (ENF-SEC-05)', () => {
   it('bloque après 10 échecs, sans compter les connexions réussies', async () => {

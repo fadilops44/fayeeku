@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { StatCard, Button, Badge, ConfirmationModal, Toast, Pagination, Input, cn } from '../components/ui';
 import { usePagination } from '../hooks/usePagination';
-import { PaymentStatus, Transaction } from '../types';
+import { PaymentStatus, Receipt, Transaction } from '../types';
 
 import { CashPayment, useMerchantData } from '../hooks/useMerchantData';
 import { errorMessage } from '../services/api';
@@ -28,7 +28,15 @@ const CHANNEL_LABEL = { wave: 'Wave', om: 'Orange Money', cash: 'Espèces' } as 
 const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
 
 export const Payments: React.FC = () => {
-    const { transactions, relancerPayment, recordCashPayment, markMessageSent } = useMerchantData();
+    const { transactions, relancerPayment, recordCashPayment, cancelCashPayment, markMessageSent } = useMerchantData();
+    // Versements d'une échéance (reçus) et annulation d'un encaissement en espèces saisi par erreur.
+    // On garde l'identifiant : la liste se met à jour d'elle-même après une annulation.
+    const [receiptsOf, setReceiptsOf] = useState<string | null>(null);
+    const [cancelling, setCancelling] = useState<Receipt | null>(null);
+    const [cancelReason, setCancelReason] = useState('');
+    const [cancelError, setCancelError] = useState<string | null>(null);
+    const [cancelSaving, setCancelSaving] = useState(false);
+    const receiptsTx = transactions.find(t => t.id === receiptsOf) ?? null;
     // Encaissement en espèces : échéance choisie, saisie, puis résultat (reçu à envoyer)
     const [cashTx, setCashTx] = useState<Transaction | null>(null);
     const [cashForm, setCashForm] = useState({ amount: '', note: '' });
@@ -78,6 +86,32 @@ export const Payments: React.FC = () => {
         markMessageSent(msg.id).catch(() => undefined);
         closeCash();
         setToast({ message: 'Reçu ouvert dans WhatsApp', type: 'success' });
+    };
+
+    const closeReceipts = () => {
+        setReceiptsOf(null);
+        setCancelling(null);
+    };
+
+    const startCancel = (r: Receipt) => {
+        setCancelling(r);
+        setCancelReason('');
+        setCancelError(null);
+    };
+
+    const submitCancel = async () => {
+        if (!cancelling) return;
+        setCancelError(null);
+        setCancelSaving(true);
+        try {
+            const res = await cancelCashPayment(cancelling.id, cancelReason);
+            setCancelling(null);
+            setToast({ message: `Encaissement ${res.reference} annulé • reste à payer ${fcfa(res.remaining)}`, type: 'success' });
+        } catch (e) {
+            setCancelError(errorMessage(e));
+        } finally {
+            setCancelSaving(false);
+        }
     };
 
     const confirmRelance = async () => {
@@ -157,16 +191,14 @@ export const Payments: React.FC = () => {
                                 </td>
                                 <td className="px-8 py-6">
                                     <div className="flex items-center justify-end gap-2 flex-wrap">
-                                        {tx.receipts[0]?.token && (
-                                            <a
-                                                href={`/recu/${tx.receipts[0].token}`}
-                                                target="_blank"
-                                                rel="noopener"
-                                                title={tx.receipts.length > 1 ? `${tx.receipts.length} versements : dernier reçu` : 'Voir le reçu'}
+                                        {tx.receipts.length > 0 && (
+                                            <button
+                                                onClick={() => setReceiptsOf(tx.id)}
+                                                title="Voir les versements et leurs reçus"
                                                 className="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 px-3 py-2"
                                             >
-                                                Reçu{tx.receipts.length > 1 ? ` (${tx.receipts.length})` : ''}
-                                            </a>
+                                                Reçus ({tx.receipts.length})
+                                            </button>
                                         )}
                                         {tx.status !== 'SUCCESS' && (
                                             <Button variant="outline" size="sm" className="rounded-xl px-4 py-2" onClick={() => openCash(tx)}>
@@ -235,6 +267,66 @@ export const Payments: React.FC = () => {
                                 </div>
                             </>
                         )}
+                    </div>
+                </div>
+            )}
+
+            {receiptsTx && (
+                <div className="fixed inset-0 z-[300] flex items-center justify-center p-6 animate-in fade-in duration-300">
+                    <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-md" onClick={closeReceipts} />
+                    <div className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[3rem] shadow-2xl relative z-10 border border-slate-100">
+                        <div className="p-10 pb-6 space-y-2">
+                            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Versements</h3>
+                            <p className="text-sm text-slate-500 font-bold">
+                                {receiptsTx.customerName} • {receiptsTx.reference}<br />
+                                Versé {fcfa(receiptsTx.amountPaid)} sur {fcfa(receiptsTx.amount)}
+                                {receiptsTx.amountPaid < receiptsTx.amount && <> • reste <span className="text-slate-900">{fcfa(receiptsTx.amount - receiptsTx.amountPaid)}</span></>}
+                            </p>
+                        </div>
+                        <ul className="px-10 space-y-3">
+                            {receiptsTx.receipts.map(r => (
+                                <li key={r.id} className={cn('rounded-2xl border p-4 space-y-2', r.cancelled ? 'border-rose-100 bg-rose-50/50' : 'border-slate-100 bg-slate-50')}>
+                                    <div className="flex justify-between items-start gap-4">
+                                        <div>
+                                            <p className={cn('font-black', r.cancelled ? 'text-slate-400 line-through' : 'text-slate-900')}>{fcfa(r.amount)}</p>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                                                {CHANNEL_LABEL[r.channel]} • {new Date(r.paidAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                                {r.recordedBy && ` • saisi par ${r.recordedBy}`}
+                                            </p>
+                                            <p className="text-[10px] font-mono text-slate-400 mt-1">{r.reference}</p>
+                                        </div>
+                                        <div className="flex flex-col items-end gap-1 shrink-0">
+                                            {r.token && (
+                                                <a href={`/recu/${r.token}`} target="_blank" rel="noopener" className="text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 px-2 py-1">Voir le reçu</a>
+                                            )}
+                                            {r.channel === 'cash' && !r.cancelled && cancelling?.id !== r.id && (
+                                                <button onClick={() => startCancel(r)} className="text-[10px] font-black uppercase tracking-widest text-rose-500 hover:text-rose-700 px-2 py-1">Annuler</button>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {r.cancelled && (
+                                        <p className="text-[11px] font-bold text-rose-700">
+                                            Annulé le {new Date(r.cancelled.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                            {r.cancelled.by && ` par ${r.cancelled.by}`} — {r.cancelled.reason}
+                                        </p>
+                                    )}
+                                    {cancelling?.id === r.id && (
+                                        <div className="space-y-3 pt-2">
+                                            <Input label="Motif de l’annulation" placeholder="ex. montant mal saisi" maxLength={200} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+                                            <p className="text-[11px] text-slate-400">Le paiement n’est pas supprimé : il reste dans l’historique, son reçu affichera « annulé » et l’échéance redeviendra à payer.</p>
+                                            {cancelError && <p className="text-sm font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-2xl px-4 py-3">{cancelError}</p>}
+                                            <div className="flex gap-2">
+                                                <Button variant="danger" size="sm" className="rounded-xl px-4 py-2" isLoading={cancelSaving} onClick={submitCancel}>Confirmer l’annulation</Button>
+                                                <Button variant="ghost" size="sm" className="rounded-xl px-4 py-2 text-slate-400" onClick={() => setCancelling(null)}>Retour</Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="p-8">
+                            <Button variant="ghost" className="w-full py-4 rounded-2xl text-slate-400" onClick={closeReceipts}>Fermer</Button>
+                        </div>
                     </div>
                 </div>
             )}
