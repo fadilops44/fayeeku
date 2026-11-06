@@ -20,10 +20,12 @@ export const authRouter = Router();
 
 const COOKIE = 'fayeeku_refresh';
 
-// Limite les essais de mot de passe : 10 tentatives par quart d'heure et par adresse IP
+// Limite les essais de mot de passe : 10 échecs par quart d'heure et par adresse IP
+// (les connexions réussies ne sont pas comptées)
 const loginLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: 'Trop de tentatives. Réessayez dans 15 minutes.', code: 'rate_limited' },
@@ -109,6 +111,20 @@ authRouter.post('/logout', async (req, res) => {
   const token = req.cookies?.[COOKIE];
   if (token) await revokeRefreshToken(token);
   res.clearCookie(COOKIE, { path: '/api/auth' });
+  res.status(204).end();
+});
+
+authRouter.post('/password', requireAuth, loginLimiter, async (req, res) => {
+  const body = z.object({ currentPassword: z.string().min(1, 'Ancien mot de passe requis'), newPassword: password }).parse(req.body);
+  const user = await prisma.user.findUnique({ where: { id: req.user!.sub } });
+  if (!user || !(await checkPassword(body.currentPassword, user.passwordHash))) {
+    throw new HttpError(400, 'Ancien mot de passe incorrect', 'invalid_credentials');
+  }
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(body.newPassword) } });
+  // Déconnecte les autres appareils ; la session courante reçoit un nouveau jeton
+  await prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  setRefreshCookie(res, await issueRefreshToken(user.id));
+  await audit({ merchantId: user.merchantId, userId: user.id, actor: user.name, action: 'PASSWORD_CHANGED', entity: 'User', entityId: user.id });
   res.status(204).end();
 });
 

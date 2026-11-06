@@ -275,7 +275,7 @@ export const DemoPage: React.FC<DemoPageProps> = ({ onGetStarted, onBack }) => {
                                             { label: 'Revenus du mois', value: '2 847 500 F', delta: '+23% vs mois dernier', color: 'text-emerald-600' },
                                             { label: 'Paiements réussis', value: '1 243', delta: '+18% de taux succès', color: 'text-emerald-600' },
                                             { label: 'Clients actifs', value: '384', delta: '+12 cette semaine', color: 'text-blue-600' },
-                                            { label: 'Taux recouvrement', value: '96.4%', delta: 'Top 5% secteur', color: 'text-blue-600' },
+                                            { label: 'Taux recouvrement', value: '96.4%', delta: 'sur 30 jours', color: 'text-blue-600' },
                                         ].map((k, i) => (
                                             <div key={i} className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
                                                 <p className="text-slate-400 text-[10px] font-medium uppercase tracking-wider mb-2">{k.label}</p>
@@ -402,7 +402,7 @@ export const DemoPage: React.FC<DemoPageProps> = ({ onGetStarted, onBack }) => {
                                                     </span>
                                                 </div>
                                                 <p className="text-slate-900 text-sm font-semibold mb-1">{p.name}</p>
-                                                <p className="text-slate-400 text-xs mb-4">Prochain débit : {p.next}</p>
+                                                <p className="text-slate-400 text-xs mb-4">Prochaine échéance : {p.next}</p>
                                                 <div className="flex justify-between border-t border-slate-100 pt-4">
                                                     <div>
                                                         <p className="text-slate-400 text-[10px] uppercase tracking-wider">Clients</p>
@@ -436,7 +436,7 @@ export const DemoPage: React.FC<DemoPageProps> = ({ onGetStarted, onBack }) => {
                         {[
                             {
                                 title: 'Automatisation totale',
-                                desc: 'Vos débits partent sans intervention. Relances automatiques incluses.',
+                                desc: 'Échéances et relances partent sans intervention ; le client valide en quelques secondes.',
                                 svg: <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />,
                             },
                             {
@@ -469,26 +469,6 @@ export const DemoPage: React.FC<DemoPageProps> = ({ onGetStarted, onBack }) => {
                 </div>
             </section>
 
-            {/* ── TESTIMONIAL ──────────────────────────────────────────────────── */}
-            <section className="py-28 bg-white">
-                <div className="max-w-3xl mx-auto px-6">
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-10">
-                        <div className="text-5xl font-black text-slate-200 leading-none mb-6 select-none">"</div>
-                        <p className="text-lg md:text-xl text-slate-700 font-medium leading-relaxed mb-8">
-                            Depuis FAYEEKU, j'encaisse plus de 2 millions FCFA par mois sans lever le petit doigt.
-                            Les relances automatiques ont récupéré 340 000 FCFA d'impayés en une semaine.
-                        </p>
-                        <div className="flex items-center gap-4 border-t border-slate-200 pt-6">
-                            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold text-sm">A</div>
-                            <div>
-                                <p className="text-slate-900 font-semibold text-sm">Amadou Diallo</p>
-                                <p className="text-slate-400 text-xs">Gérant, Xarala Academy · Dakar</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
             {/* ── CTA ──────────────────────────────────────────────────────────── */}
             <section className="py-28 bg-slate-900">
                 <div className="max-w-2xl mx-auto px-6 text-center space-y-8">
@@ -512,7 +492,7 @@ export const DemoPage: React.FC<DemoPageProps> = ({ onGetStarted, onBack }) => {
                             Retour à l'accueil
                         </button>
                     </div>
-                    <p className="text-slate-600 text-xs font-medium uppercase tracking-widest">+1 200 entreprises nous font confiance</p>
+                    <p className="text-slate-600 text-xs font-medium uppercase tracking-widest">Démonstration — chiffres d'exemple fictifs</p>
                 </div>
             </section>
 

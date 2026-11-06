@@ -56,7 +56,7 @@ async function main() {
 
   const merchant = await prisma.merchant.create({
     data: {
-      businessName: 'Xarala Academy (démo)',
+      businessName: 'Sunu Académie (démo)',
       email: required('SEED_DEMO_EMAIL').toLowerCase(),
       phone: '+221 33 000 00 00',
       address: 'Dakar, Sénégal',

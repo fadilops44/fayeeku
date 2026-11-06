@@ -53,8 +53,10 @@ export interface Customer {
   email?: string;
   status: 'active' | 'inactive';
   merchantId: string;
+  createdAt?: string;
 }
 
+// Une ligne par échéance : SUCCESS = payée, PENDING = à payer, FAILED = impayée après relances
 export interface Transaction {
   id: string;
   reference: string;
@@ -65,9 +67,12 @@ export interface Transaction {
   status: PaymentStatus;
   provider: 'wave' | 'om';
   createdAt: string;
+  dueAt?: string;
+  overdue?: boolean;
   description: string;
 }
 
+// Plan de paiement (appelé « abonnement » dans l'interface)
 export interface Subscription {
   id: string;
   title: string;
@@ -78,6 +83,53 @@ export interface Subscription {
   channel: 'wave' | 'om';
   progress: number;
   customerCount?: number;
+  suspendedCount?: number;
+}
+
+// Lien de paiement personnel d'un membre inscrit à un plan
+export interface PlanLink {
+  subscriptionId: string;
+  customerName: string;
+  phone: string;
+  status: string;
+  link: string;
+  message: string;
+  waLink: string;
+}
+
+// Message WhatsApp préparé par le cycle automatique, à envoyer par le marchand
+export interface OutboundMessage {
+  id: string;
+  kind: string;
+  customerName: string;
+  body: string;
+  waLink: string;
+  createdAt: string;
+}
+
+export interface MerchantSettings {
+  businessName: string;
+  email: string;
+  phone: string;
+  address: string;
+  website: string;
+  logo: string;
+}
+
+export interface PaymentConfig {
+  mode: 'simulation' | 'live';
+  waveConfigured: boolean;
+  webhookUrl: string;
+}
+
+export interface MerchantNotification {
+  id: string;
+  type: string;
+  title: string;
+  desc: string;
+  time: string;
+  status: 'success' | 'error' | 'info' | 'neutral';
+  read: boolean;
 }
 
 // Added RoleDefinition interface to resolve "Module '"../types"' has no exported member 'RoleDefinition'" error in AdminPanel.tsx

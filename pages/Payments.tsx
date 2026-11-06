@@ -4,12 +4,29 @@ import { StatCard, Button, Badge, ConfirmationModal, Toast, cn } from '../compon
 import { PaymentStatus } from '../types';
 
 import { useMerchantData } from '../hooks/useMerchantData';
+import { errorMessage } from '../services/api';
+
+// Ouvre l'onglet WhatsApp au moment du clic (sinon le navigateur bloque la fenêtre),
+// puis y charge le message une fois préparé par le serveur.
+export async function openWhatsApp(prepare: () => Promise<string>) {
+    const tab = window.open('', '_blank');
+    try {
+        const link = await prepare();
+        if (tab) tab.location.href = link;
+        else window.location.href = link;
+    } catch (e) {
+        tab?.close();
+        throw e;
+    }
+}
+
+const statusLabel = (tx: { status: string; overdue?: boolean }) =>
+    tx.status === 'SUCCESS' ? 'Payé' : tx.status === 'FAILED' ? 'Impayé' : tx.overdue ? 'En retard' : 'À venir';
 
 export const Payments: React.FC = () => {
     const { transactions, relancerPayment } = useMerchantData();
     const [filter, setFilter] = useState<'ALL' | PaymentStatus>('ALL');
-    const [showToast, setShowToast] = useState(false);
-    const [isRelancing, setIsRelancing] = useState(false);
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
     const [selectedTx, setSelectedTx] = useState<any>(null);
 
     const filtered = transactions.filter(tx => filter === 'ALL' || tx.status === filter);
@@ -18,15 +35,16 @@ export const Payments: React.FC = () => {
         setSelectedTx(tx);
     };
 
-    const confirmRelance = () => {
+    const confirmRelance = async () => {
         if (!selectedTx) return;
-        setIsRelancing(true);
-        relancerPayment(selectedTx.id);
-        setTimeout(() => {
-            setIsRelancing(false);
-            setSelectedTx(null);
-            setShowToast(true);
-        }, 800);
+        const tx = selectedTx;
+        setSelectedTx(null);
+        try {
+            await openWhatsApp(async () => (await relancerPayment(tx.id)).waLink);
+            setToast({ message: `Relance ouverte dans WhatsApp pour ${tx.customerName}`, type: 'success' });
+        } catch (e) {
+            setToast({ message: errorMessage(e), type: 'error' });
+        }
     };
 
     return (
@@ -34,7 +52,7 @@ export const Payments: React.FC = () => {
             <div className="flex justify-between items-center">
                 <div>
                     <h2 className="text-4xl font-black text-slate-900 tracking-tighter">Gestion des Paiements</h2>
-                    <p className="text-slate-400 font-bold mt-2 uppercase text-[10px] tracking-[0.3em]">Suivi des flux et recouvrement</p>
+                    <p className="text-slate-400 font-bold mt-2 uppercase text-[10px] tracking-[0.3em]">Une ligne par échéance • suivi du recouvrement</p>
                 </div>
             </div>
 
@@ -50,7 +68,7 @@ export const Payments: React.FC = () => {
                                 : "bg-white text-slate-400 border-slate-100 hover:border-slate-300"
                         )}
                     >
-                        {f === 'ALL' ? 'Tous' : f === 'SUCCESS' ? 'Réussis' : f === 'PENDING' ? 'En attente' : 'Échoués'}
+                        {f === 'ALL' ? 'Tous' : f === 'SUCCESS' ? 'Payés' : f === 'PENDING' ? 'À payer' : 'Impayés'}
                     </button>
                 ))}
             </div>
@@ -62,30 +80,35 @@ export const Payments: React.FC = () => {
                             <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">Client / Réf</th>
                             <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">Montant</th>
                             <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">Statut</th>
-                            <th className="px-8 py-6 text-[10px) font-black text-slate-400 uppercase tracking-widest">Date</th>
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">Échéance / paiement</th>
                             <th className="px-8 py-6 text-right"></th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
+                        {filtered.length === 0 && (
+                            <tr><td colSpan={5} className="px-8 py-12 text-center text-sm text-slate-400">Aucune échéance dans cette catégorie.</td></tr>
+                        )}
                         {filtered.map((tx) => (
                             <tr key={tx.id} className="hover:bg-slate-50/50 transition-colors group">
                                 <td className="px-8 py-6">
                                     <p className="font-black text-slate-900">{tx.customerName}</p>
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{tx.id} • {tx.provider}</p>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{tx.reference} • {tx.description} • {tx.provider === 'om' ? 'Orange Money' : 'Wave'}</p>
                                 </td>
                                 <td className="px-8 py-6">
-                                    <span className="font-black text-slate-900">{tx.amount.toLocaleString()} FCFA</span>
+                                    <span className="font-black text-slate-900">{tx.amount.toLocaleString('fr-FR')} FCFA</span>
                                 </td>
                                 <td className="px-8 py-6">
-                                    <Badge variant={tx.status === 'SUCCESS' ? 'success' : tx.status === 'FAILED' ? 'danger' : 'neutral'}>
-                                        {tx.status}
+                                    <Badge variant={tx.status === 'SUCCESS' ? 'success' : tx.status === 'FAILED' ? 'error' : tx.overdue ? 'warning' : 'neutral'}>
+                                        {statusLabel(tx)}
                                     </Badge>
                                 </td>
                                 <td className="px-8 py-6 text-slate-400 font-bold text-xs">
-                                    {new Date(tx.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                    {tx.status === 'SUCCESS'
+                                        ? `Payé le ${new Date(tx.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+                                        : `Dû le ${new Date(tx.dueAt ?? tx.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`}
                                 </td>
                                 <td className="px-8 py-6 text-right">
-                                    {tx.status === 'FAILED' && (
+                                    {(tx.status === 'FAILED' || tx.overdue) && tx.status !== 'SUCCESS' && (
                                         <Button
                                             variant="secondary"
                                             size="sm"
@@ -107,16 +130,16 @@ export const Payments: React.FC = () => {
                 onClose={() => setSelectedTx(null)}
                 onConfirm={confirmRelance}
                 title="Relancer le Paiement ?"
-                message={`Nous allons envoyer une invitation de paiement WhatsApp à ${selectedTx?.customer} pour un montant de ${selectedTx?.amount.toLocaleString()} FCFA.`}
-                confirmLabel="Envoyer Relance"
+                message={`Un message WhatsApp avec le lien de paiement de ${selectedTx?.customerName} (${selectedTx?.amount.toLocaleString('fr-FR')} FCFA) va s'ouvrir : il vous restera à l'envoyer.`}
+                confirmLabel="Ouvrir WhatsApp"
                 variant="info"
             />
 
             <Toast
-                isVisible={showToast}
-                onClose={() => setShowToast(false)}
-                message="Relance envoyée avec succès !"
-                type="success"
+                isVisible={!!toast}
+                onClose={() => setToast(null)}
+                message={toast?.message ?? ''}
+                type={toast?.type ?? 'success'}
             />
         </div>
     );

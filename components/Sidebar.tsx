@@ -2,7 +2,7 @@
 import React from 'react';
 import { ICONS } from '../constants';
 import { Role, Permission } from '../types';
-import { useMerchantData, INITIAL_DATA } from '../hooks/useMerchantData';
+import { useMerchantData } from '../hooks/useMerchantData';
 
 interface SidebarProps {
   activePage: string;
@@ -10,11 +10,14 @@ interface SidebarProps {
   userRole: Role;
   userPermissions: Permission[];
   businessName?: string;
+  // Nombre de messages de relance préparés et pas encore envoyés
+  pendingMessages?: number;
   onLogout: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRole, userPermissions, businessName, onLogout }) => {
-  const { settings = INITIAL_DATA.settings } = useMerchantData();
+export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRole, userPermissions, businessName = '', pendingMessages = 0, onLogout }) => {
+  const { settings } = useMerchantData();
+  const isAdmin = userRole === Role.ADMIN;
   const merchantItems = [
     { id: 'dashboard', label: 'Tableau de Bord', icon: ICONS.Dashboard },
     { id: 'customers', label: 'Membres', icon: ICONS.Customers },
@@ -40,7 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
       )
     },
     {
-      id: 'notifications', label: 'Notifications', icon: (props: any) => (
+      id: 'notifications', label: 'Relances', icon: (props: any) => (
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75v-.7V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
         </svg>
@@ -50,8 +53,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
   ];
 
   const adminItems = [
-    { id: 'admin', label: 'Admin Hub', icon: ICONS.Dashboard },
-    { id: 'roles', label: 'Permissions', icon: ICONS.Settings },
+    { id: 'admin', label: 'Console', icon: ICONS.Dashboard },
+    { id: 'roles', label: 'Rôles', icon: ICONS.Settings },
     { id: 'settings', label: 'Système', icon: ICONS.Settings },
   ];
 
@@ -65,13 +68,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
         {/* Profile Card */}
         <div className="flex items-center gap-4 bg-slate-900/50 p-5 rounded-[2rem] border border-white/5 group hover:bg-slate-900 transition-all cursor-pointer">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-black shadow-lg">
-            {settings.logo ? <img src={settings.logo} className="w-full h-full object-cover rounded-2xl" /> : settings.businessName.charAt(0)}
+            {!isAdmin && settings.logo ? <img src={settings.logo} alt="" className="w-full h-full object-cover rounded-2xl" /> : (businessName.charAt(0) || 'F')}
           </div>
           <div className="overflow-hidden">
-            <span className="text-white font-black block text-sm tracking-tight truncate">{settings.businessName}</span>
+            <span className="text-white font-black block text-sm tracking-tight truncate">{businessName}</span>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Compte Vérifié
+              {isAdmin ? 'Administration' : 'Espace marchand'}
             </span>
           </div>
         </div>
@@ -89,6 +92,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, userRo
           >
             <item.icon className="w-6 h-6 shrink-0" />
             <span className="font-bold text-sm hidden md:block">{item.label}</span>
+            {item.id === 'notifications' && pendingMessages > 0 && (
+              <span className="ml-auto hidden md:inline-flex min-w-6 h-6 px-2 rounded-full bg-rose-500 text-white text-[10px] font-black items-center justify-center">{pendingMessages}</span>
+            )}
           </button>
         ))}
       </nav>

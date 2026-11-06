@@ -289,16 +289,16 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
           <div className="space-y-8">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-blue-50 border border-blue-100 rounded-full text-blue-600 text-xs font-semibold">
               <span className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse" />
-              +1 200 entreprises au Sénégal et en Côte d'Ivoire
+              Conçu pour les entreprises du Sénégal
             </div>
 
             <div className="space-y-4">
               <h1 className="text-5xl md:text-[3.5rem] font-black text-slate-900 leading-[1.07] tracking-tight">
                 Encaissez sans<br />
-                lever le petit doigt.
+                courir après vos clients.
               </h1>
               <p className="text-lg text-slate-500 leading-relaxed max-w-md font-normal">
-                FAYEEKU automatise vos collectes Wave & Orange Money — planification, relances et rapports inclus.
+                FAYEEKU planifie vos échéances, envoie à chaque client son lien de paiement Wave ou Orange Money et prépare les relances — rapports inclus.
               </p>
             </div>
 
@@ -320,7 +320,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
                   <div key={i} className="w-8 h-8 rounded-full bg-slate-200 border-2 border-white flex items-center justify-center text-[10px] font-black text-slate-600">{l}</div>
                 ))}
               </div>
-              <p className="text-sm text-slate-500"><span className="font-bold text-slate-900">96.4%</span> de taux de recouvrement en moyenne</p>
+              <p className="text-sm text-slate-500">Vos clients paient en <span className="font-bold text-slate-900">quelques secondes</span> depuis Wave ou Orange Money</p>
             </div>
           </div>
 
@@ -415,7 +415,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
               {
                 stage: 'ÉTAPE 02',
                 title: 'Diffusion Omnicanale',
-                desc: 'Expédition automatique des liens de paiement via WhatsApp, SMS et E-mail de manière synchronisée.',
+                desc: 'Chaque membre reçoit son lien de paiement personnel ; les rappels WhatsApp sont préparés et partent en un clic.',
                 icon: <IconSignal />,
                 color: 'border-indigo-500'
               },
@@ -460,11 +460,11 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
                     <circle cx="48" cy="48" r="44" stroke="currentColor" strokeWidth="8" fill="transparent" className="text-slate-800" />
                     <circle cx="48" cy="48" r="44" stroke="currentColor" strokeWidth="8" fill="transparent" className="text-blue-500" strokeDasharray="276" strokeDashoffset="10" />
                   </svg>
-                  <div className="absolute inset-0 flex items-center justify-center text-white font-black text-xl italic">96%</div>
+                  <div className="absolute inset-0 flex items-center justify-center text-white font-black text-sm italic">LIVE</div>
                 </div>
                 <div className="text-center md:text-left">
                   <h4 className="text-white font-bold text-2xl mb-1 tracking-tight">Performance de Recouvrement</h4>
-                  <p className="text-slate-400 text-sm max-w-sm">Taux moyen constaté sur l'ensemble de notre réseau d'entreprises partenaires.</p>
+                  <p className="text-slate-400 text-sm max-w-sm">Votre taux de recouvrement, calculé en temps réel sur vos propres échéances.</p>
                 </div>
               </div>
               <button
@@ -569,12 +569,12 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
 
           <div className="grid md:grid-cols-3 gap-5">
             {[
-              { title: 'Paiements récurrents', desc: 'Automatisez vos collectes Wave et Orange Money sans intervention manuelle répétitive.', featured: true },
-              { title: 'Relance automatique', desc: 'Le système relance intelligemment vos clients en cas d\'impayés via des rappels SMS et WhatsApp.', featured: false },
+              { title: 'Paiements récurrents', desc: 'Échéances créées automatiquement ; vos clients valident chaque paiement dans Wave ou Orange Money.', featured: true },
+              { title: 'Relance automatique', desc: 'Rappels WhatsApp à J-2, J-1 et le jour J, puis trois relances en cas de retard avant suspension.', featured: false },
               { title: 'Historique complet', desc: 'Consultez le détail de chaque transaction, exportez vos rapports et gardez une traçabilité totale.', featured: false },
-              { title: 'Dashboard intelligent', desc: 'Suivez vos revenus, votre taux de succès et votre churn en temps réel avec des indicateurs clairs.', featured: false },
-              { title: 'Sécurité fintech', desc: 'Chiffrement AES-256 et conformité totale aux régulations BCEAO pour des fonds en toute sécurité.', featured: false },
-              { title: 'Planification Multi-client', desc: 'Gérez des centaines de clients simultanément avec des calendriers de débit flexibles et personnalisés.', featured: false },
+              { title: 'Dashboard intelligent', desc: 'Suivez vos encaissements, vos retards et votre taux de recouvrement avec des indicateurs clairs.', featured: false },
+              { title: 'Sécurité fintech', desc: 'L\'argent va directement sur votre compte Wave : FAYEEKU ne détient jamais vos fonds. Clés chiffrées, notifications signées.', featured: false },
+              { title: 'Planification Multi-client', desc: 'Gérez des centaines de clients simultanément avec des calendriers d\'échéances flexibles et personnalisés.', featured: false },
             ].map((f, i) => (
               <div key={i} className={`rounded-2xl p-7 border transition-all duration-300 hover:shadow-md ${f.featured
                 ? 'bg-slate-900 border-slate-800 text-white'
@@ -675,7 +675,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
                 <div>
                   <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider mb-3">Inclus :</div>
                   <ul className="space-y-3">
-                    {["Membres illimités", "Multi-utilisateurs", "Rapports avancés", "Export Excel", "Notifications automatiques"].map((f, i) => (
+                    {["Membres illimités", "Rapports avancés", "Export Excel", "Relances automatiques"].map((f, i) => (
                       <li key={i} className="flex items-center gap-3 text-sm text-white">
                         <span className="w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center text-white shrink-0"><IconCheck /></span>
                         {f}
@@ -748,10 +748,10 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
           </div>
           <div className="space-y-3">
             {[
-              { q: "Quels opérateurs sont supportés ?", a: "Wave et Orange Money nativement — au Sénégal et en Côte d'Ivoire. Free Money et E-Money arrivent prochainement." },
-              { q: "Mes données sont-elles sécurisées ?", a: "FAYEEKU ne stocke aucune information sensible. Toutes les transactions transitent par les passerelles chiffrées des opérateurs (AES-256)." },
+              { q: "Quels opérateurs sont supportés ?", a: "Wave, via son API de paiement officielle. L'intégration d'Orange Money est prévue : dans la version actuelle, elle fonctionne en mode démonstration." },
+              { q: "Mes données sont-elles sécurisées ?", a: "Vos clients valident le paiement dans leur application Wave ou Orange Money : FAYEEKU ne voit jamais leur code secret. Vos clés Wave sont chiffrées sur nos serveurs." },
               { q: "Puis-je résilier à tout moment ?", a: "Oui. Les plans sont sans engagement. La résiliation prend effet à la fin de la période en cours." },
-              { q: "Comment mes clients valident-li le paiement ?", a: "Ils reçoivent un lien ou une notification Push. Deux taps sur leur mobile suffisent pour confirmer le paiement." },
+              { q: "Comment mes clients valident-ils le paiement ?", a: "Ils ouvrent leur lien personnel, choisissent Wave ou Orange Money et confirment avec leur code secret dans l'application." },
             ].map((item, i) => (
               <details key={i} className="group bg-white border border-slate-200 rounded-2xl cursor-pointer transition-all hover:shadow-sm overflow-hidden">
                 <summary className="list-none flex justify-between items-center px-6 py-5 font-semibold text-slate-900 text-sm">
@@ -784,7 +784,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onGetStarted, onDemo }) =>
               Voir la démo
             </button>
           </div>
-          <p className="text-slate-600 text-xs font-medium uppercase tracking-widest">Rejoignez +1 200 entreprises qui nous font confiance</p>
+          <p className="text-slate-600 text-xs font-medium uppercase tracking-widest">Votre espace est prêt en une minute</p>
         </div>
       </section>
 

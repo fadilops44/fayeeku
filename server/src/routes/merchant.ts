@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma';
 import { merchantIdOf, requireAuth, requireRole } from '../middlewares/auth';
 import { audit, notify } from '../services/audit';
 import { generateInvoices } from '../services/billing';
+import { nextBillingDate } from '../lib/schedule';
 import { buildMessage, contextFromInvoice, invoiceContextInclude, payLink, waLink } from '../services/messages';
 
 // Routes de l'espace marchand. Chaque requête est filtrée par le marchand de l'utilisateur connecté.
@@ -20,8 +21,8 @@ const actor = (req: any) => ({ merchantId: merchantIdOf(req), userId: req.user.s
 const LEDGER_STATUS = { PAID: 'SUCCESS', PENDING: 'PENDING', FAILED: 'FAILED' } as const;
 const NOTIF_STATUS: Record<string, string> = {
   payment_success: 'success',
-  payment_failed: 'danger',
-  suspension: 'danger',
+  payment_failed: 'error',
+  suspension: 'error',
   new_customer: 'info',
   reminder: 'info',
   system: 'neutral',
@@ -295,14 +296,23 @@ merchantRouter.post('/plans/:id/toggle', async (req, res) => {
   const existing = await prisma.plan.findFirst({ where: { id: req.params.id, merchantId: a.merchantId } });
   if (!existing) throw notFound('Plan');
   const status = existing.status === 'active' ? 'paused' : 'active';
-  await prisma.$transaction([
-    prisma.plan.update({ where: { id: existing.id }, data: { status } }),
-    // Les inscriptions suspendues pour impayé restent suspendues
-    prisma.subscription.updateMany({
-      where: { planId: existing.id, status: status === 'paused' ? 'ACTIVE' : 'PAUSED' },
-      data: { status: status === 'paused' ? 'PAUSED' : 'ACTIVE' },
-    }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    await tx.plan.update({ where: { id: existing.id }, data: { status } });
+    if (status === 'paused') {
+      // Les inscriptions suspendues pour impayé restent suspendues
+      await tx.subscription.updateMany({ where: { planId: existing.id, status: 'ACTIVE' }, data: { status: 'PAUSED' } });
+      return;
+    }
+    // Reprise : les périodes écoulées pendant la pause ne sont pas facturées
+    const today = startOf(undefined, new Date());
+    const paused = await tx.subscription.findMany({ where: { planId: existing.id, status: 'PAUSED' } });
+    for (const sub of paused) {
+      let periods = sub.periodsBilled;
+      let next = sub.nextBillingAt;
+      while (next && next < today) next = nextBillingDate(sub.anchorAt, existing, ++periods, existing.endDate);
+      await tx.subscription.update({ where: { id: sub.id }, data: { status: 'ACTIVE', periodsBilled: periods, nextBillingAt: next } });
+    }
+  });
   await audit({ ...a, action: status === 'paused' ? 'PLAN_PAUSED' : 'PLAN_RESUMED', entity: 'Plan', entityId: existing.id });
   res.json({ status });
 });

@@ -5,49 +5,73 @@ import { CSVImportModal } from '../components/CSVImportModal';
 import { Button, Input, Badge, ConfirmationModal, Toast, cn } from '../components/ui';
 
 import { useMerchantData } from '../hooks/useMerchantData';
+import { errorMessage } from '../services/api';
 
 export const Customers: React.FC = () => {
-  const { members: customers, addMember, updateMember, toggleMemberStatus } = useMerchantData();
+  const { members: customers, transactions, addMember, importMembers, updateMember, toggleMemberStatus } = useMerchantData();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<{ id: string, name: string } | null>(null);
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', email: '' });
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setShowToast(true);
+  const triggerToast = (msg: string, type: 'success' | 'error' = 'success') => setToast({ message: msg, type });
+
+  const handleAddCustomer = async () => {
+    setFormError(null);
+    if (!newCustomer.name || !newCustomer.phone) return setFormError('Le nom et le téléphone sont obligatoires.');
+    setSaving(true);
+    try {
+      await addMember(newCustomer);
+      setIsModalOpen(false);
+      setNewCustomer({ name: '', phone: '', email: '' });
+      triggerToast('Membre ajouté avec succès');
+    } catch (e) {
+      setFormError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleAddCustomer = () => {
-    if (!newCustomer.name || !newCustomer.phone) return;
-    addMember(newCustomer);
-    setIsModalOpen(false);
-    setNewCustomer({ name: '', phone: '', email: '' });
-    triggerToast('Membre ajouté avec succès');
-  };
-
-  const handleEditCustomer = () => {
+  const handleEditCustomer = async () => {
     if (!editingCustomer) return;
-    updateMember(editingCustomer.id, editingCustomer);
-    setEditingCustomer(null);
-    triggerToast('Informations mises à jour');
+    setFormError(null);
+    setSaving(true);
+    try {
+      await updateMember(editingCustomer.id, editingCustomer);
+      setEditingCustomer(null);
+      triggerToast('Informations mises à jour');
+    } catch (e) {
+      setFormError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleConfirmDelete = () => {
-    // In the new "Members" logic, we suspend rather than delete for audit trails
+  const handleConfirmDelete = async () => {
+    // On désactive plutôt que de supprimer : l'historique des paiements reste consultable
     if (!deletingCustomer) return;
-    toggleMemberStatus(deletingCustomer.id);
+    const target = deletingCustomer;
     setDeletingCustomer(null);
-    triggerToast(`Statut du membre mis à jour`);
+    try {
+      await toggleMemberStatus(target.id);
+      triggerToast('Statut du membre mis à jour');
+    } catch (e) {
+      triggerToast(errorMessage(e), 'error');
+    }
   };
 
-  const handleImportCSV = (imported: Omit<Customer, 'id' | 'status' | 'merchantId'>[]) => {
-    imported.forEach(c => addMember(c));
-    triggerToast(`${imported.length} membres importés`);
+  const handleImportCSV = async (imported: Omit<Customer, 'id' | 'status' | 'merchantId'>[]) => {
+    try {
+      const res = await importMembers(imported.map(c => ({ name: c.name, phone: c.phone, email: c.email || '' })));
+      triggerToast(`${res.imported} membres importés`);
+    } catch (e) {
+      triggerToast(`Import refusé : ${errorMessage(e)}`, 'error');
+    }
   };
 
   const filteredCustomers = customers.filter(c =>
@@ -58,10 +82,16 @@ export const Customers: React.FC = () => {
 
   const [selectedMemberHistory, setSelectedMemberHistory] = useState<Customer | null>(null);
 
-  const handleToggleStatus = (member: Customer) => {
-    toggleMemberStatus(member.id);
-    triggerToast(member.status === 'active' ? `Membre ${member.name} suspendu` : `Membre ${member.name} réactivé`);
+  const handleToggleStatus = async (member: Customer) => {
+    try {
+      await toggleMemberStatus(member.id);
+      triggerToast(member.status === 'active' ? `Membre ${member.name} désactivé` : `Membre ${member.name} réactivé`);
+    } catch (e) {
+      triggerToast(errorMessage(e), 'error');
+    }
   };
+
+  const memberHistory = selectedMemberHistory ? transactions.filter(t => t.customerId === selectedMemberHistory.id) : [];
 
   return (
     <div className="space-y-10 pb-12">
@@ -70,7 +100,7 @@ export const Customers: React.FC = () => {
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8">
           <div>
             <h2 className="text-4xl font-black text-slate-900 tracking-tighter">Gestion des Membres</h2>
-            <p className="text-slate-400 mt-2 font-bold uppercase text-[10px] tracking-[0.3em]">Structure Optimale v3.0</p>
+            <p className="text-slate-400 mt-2 font-bold uppercase text-[10px] tracking-[0.3em]">{customers.length} membre{customers.length > 1 ? 's' : ''} • {customers.filter(c => c.status === 'active').length} actif{customers.filter(c => c.status === 'active').length > 1 ? 's' : ''}</p>
           </div>
           <div className="flex flex-wrap gap-4 w-full lg:w-auto">
             <Button
@@ -82,7 +112,7 @@ export const Customers: React.FC = () => {
             </Button>
             <Button
               variant="secondary"
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => { setFormError(null); setIsModalOpen(true); }}
               className="flex-1 lg:flex-none px-8 rounded-2xl"
             >
               Ajouter un membre
@@ -130,14 +160,14 @@ export const Customers: React.FC = () => {
                   <td className="px-10 py-7 text-xs font-black text-slate-600">{member.phone}</td>
                   <td className="px-10 py-7">
                     <Badge variant={member.status === 'active' ? 'success' : 'neutral'}>
-                      {member.status === 'active' ? 'Actif' : 'Suspendu'}
+                      {member.status === 'active' ? 'Actif' : 'Inactif'}
                     </Badge>
                   </td>
                   <td className="px-10 py-7">
                     <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setEditingCustomer(member)} className="text-[10px] font-black uppercase">Modifier</Button>
+                      <Button variant="ghost" size="sm" onClick={() => { setFormError(null); setEditingCustomer(member); }} className="text-[10px] font-black uppercase">Modifier</Button>
                       <Button variant="ghost" size="sm" onClick={() => handleToggleStatus(member)} className={cn("text-[10px] font-black uppercase", member.status === 'active' ? "text-rose-500" : "text-emerald-500")}>
-                        {member.status === 'active' ? 'Suspendre' : 'Activer'}
+                        {member.status === 'active' ? 'Désactiver' : 'Activer'}
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setSelectedMemberHistory(member)} className="text-[10px] font-black uppercase text-blue-600">Historique</Button>
                     </div>
@@ -163,17 +193,16 @@ export const Customers: React.FC = () => {
               </button>
             </div>
 
-            <div className="space-y-8">
-              {[
-                { event: 'Paiement réussi', date: '22 Fév 2024', amount: '25,000 F' },
-                { event: 'Abonnement créé', date: '12 Jan 2024', amount: 'Coach Muscu' },
-                { event: 'Inscription', date: '12 Jan 2024', amount: '-' },
-              ].map((h, i) => (
-                <div key={i} className="flex gap-6 pb-8 border-b border-slate-50 last:border-0">
-                  <div className="w-2 h-2 rounded-full bg-blue-600 mt-2 shrink-0" />
+            <div className="space-y-8 overflow-y-auto max-h-[75vh]">
+              {memberHistory.length === 0 && <p className="text-sm text-slate-400">Aucune échéance pour ce membre. Inscrivez-le à un plan depuis l'onglet Abonnements.</p>}
+              {memberHistory.map((h) => (
+                <div key={h.id} className="flex gap-6 pb-8 border-b border-slate-50 last:border-0">
+                  <div className={cn('w-2 h-2 rounded-full mt-2 shrink-0', h.status === 'SUCCESS' ? 'bg-emerald-500' : h.status === 'FAILED' ? 'bg-rose-500' : 'bg-amber-400')} />
                   <div>
-                    <p className="font-black text-slate-900">{h.event}</p>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">{h.date} • {h.amount}</p>
+                    <p className="font-black text-slate-900">{h.description} — {h.status === 'SUCCESS' ? 'payé' : h.status === 'FAILED' ? 'impayé' : h.overdue ? 'en retard' : 'à venir'}</p>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">
+                      Échéance du {new Date(h.dueAt ?? h.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} • {h.amount.toLocaleString('fr-FR')} F
+                    </p>
                   </div>
                 </div>
               ))}
@@ -219,9 +248,10 @@ export const Customers: React.FC = () => {
                 placeholder="client@mail.com"
               />
             </div>
+            {formError && <p role="alert" className="text-sm font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-4 py-3">{formError}</p>}
             <div className="flex gap-4 pt-4">
               <Button variant="outline" onClick={() => setIsModalOpen(false)} className="flex-1">Annuler</Button>
-              <Button variant="secondary" onClick={handleAddCustomer} className="flex-[2]">Enregistrer</Button>
+              <Button variant="secondary" isLoading={saving} onClick={handleAddCustomer} className="flex-[2]">Enregistrer</Button>
             </div>
           </div>
         </div>
@@ -257,24 +287,14 @@ export const Customers: React.FC = () => {
               <Input
                 label="Email"
                 type="email"
-                value={editingCustomer.email}
+                value={editingCustomer.email ?? ''}
                 onChange={e => setEditingCustomer({ ...editingCustomer, email: e.target.value })}
               />
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Statut du compte</label>
-                <select
-                  value={editingCustomer.status}
-                  onChange={e => setEditingCustomer({ ...editingCustomer, status: e.target.value as any })}
-                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-sm font-bold text-slate-700 outline-none focus:border-blue-600 appearance-none cursor-pointer"
-                >
-                  <option value="active">Actif</option>
-                  <option value="inactive">Inactif</option>
-                </select>
-              </div>
             </div>
+            {formError && <p role="alert" className="text-sm font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-4 py-3">{formError}</p>}
             <div className="flex gap-4 pt-4">
               <Button variant="outline" onClick={() => setEditingCustomer(null)} className="flex-1">Annuler</Button>
-              <Button variant="primary" onClick={handleEditCustomer} className="flex-[2]">Sauvegarder</Button>
+              <Button variant="primary" isLoading={saving} onClick={handleEditCustomer} className="flex-[2]">Sauvegarder</Button>
             </div>
           </div>
         </div>
@@ -286,18 +306,18 @@ export const Customers: React.FC = () => {
         onClose={() => setDeletingCustomer(null)}
         onConfirm={handleConfirmDelete}
         variant="danger"
-        title="Supprimer le Client ?"
-        message={`Attention, cette action supprimera définitivement ${deletingCustomer?.name} de votre répertoire. L'historique des transactions restera conservé.`}
-        confirmLabel="Supprimer définitivement"
-        cancelLabel="Garder le client"
+        title="Désactiver le membre ?"
+        message={`${deletingCustomer?.name} ne recevra plus de nouvelles échéances. Son historique de paiements reste conservé.`}
+        confirmLabel="Désactiver"
+        cancelLabel="Annuler"
       />
 
       {/* Toast Sections */}
       <Toast
-        isVisible={showToast}
-        onClose={() => setShowToast(false)}
-        message={toastMessage}
-        type="success"
+        isVisible={!!toast}
+        onClose={() => setToast(null)}
+        message={toast?.message ?? ''}
+        type={toast?.type ?? 'success'}
       />
 
       {/* Modal Importation CSV */}

@@ -1,6 +1,17 @@
 
-import React, { useState, useMemo } from 'react';
-import { PaymentStatus } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { api } from '../services/api';
+
+// Journal d'audit du marchand : chaque action (connexion, paiement, relance, modification) y est tracée.
+
+interface AuditLog {
+  id: string;
+  actor: string;
+  action: string;
+  entity: string;
+  metadata: Record<string, any> | null;
+  createdAt: string;
+}
 
 interface ActivityLog {
   id: string;
@@ -13,27 +24,88 @@ interface ActivityLog {
   amount?: number;
 }
 
-const MOCK_HISTORY: ActivityLog[] = [
-  { id: 'h1', type: 'PAYMENT', event: 'Paiement Reçu', details: 'Abonnement Coach Musculation - Malick Sy', user: 'Système', time: '20/03/2024 14:30', status: 'SUCCESS', amount: 25000 },
-  { id: 'h2', type: 'PAYMENT', event: 'Échec de Prélèvement', details: 'Solde insuffisant - Awa Diop', user: 'Système', time: '20/03/2024 14:15', status: 'FAILED', amount: 15000 },
-  { id: 'h3', type: 'CUSTOMER', event: 'Nouveau Client Créé', details: 'Ibrahima Fall (+221 70 888 99 00)', user: 'Gérant', time: '20/03/2024 13:45', status: 'INFO' },
-  { id: 'h4', type: 'SECURITY', event: 'Nouvelle Clé API Générée', details: 'Clé de production : pk_live_***', user: 'Admin', time: '20/03/2024 11:20', status: 'WARNING' },
-  { id: 'h5', type: 'SYSTEM', event: 'Mise à jour Webhook', details: 'URL modifiée vers https://api.xarala.sn/callback', user: 'Gérant', time: '19/03/2024 16:10', status: 'INFO' },
-  { id: 'h6', type: 'PAYMENT', event: 'Paiement Reçu', details: 'Renouvellement Mensuel - Coumba Kane', user: 'Système', time: '19/03/2024 09:00', status: 'SUCCESS', amount: 12500 },
-];
+// Libellé, catégorie et couleur de chaque action enregistrée par le serveur
+const ACTIONS: Record<string, [string, ActivityLog['type'], ActivityLog['status']]> = {
+  PAYMENT_STARTED: ['Paiement initié', 'PAYMENT', 'INFO'],
+  PAYMENT_SUCCEEDED: ['Paiement reçu', 'PAYMENT', 'SUCCESS'],
+  PAYMENT_FAILED: ['Paiement refusé', 'PAYMENT', 'FAILED'],
+  REMINDER_MANUAL: ['Relance envoyée', 'PAYMENT', 'INFO'],
+  REMINDER_BULK: ['Relance groupée', 'PAYMENT', 'INFO'],
+  SUBSCRIPTION_SUSPENDED: ['Inscription suspendue', 'PAYMENT', 'FAILED'],
+  CUSTOMER_CREATED: ['Membre ajouté', 'CUSTOMER', 'INFO'],
+  CUSTOMERS_IMPORTED: ['Import de membres', 'CUSTOMER', 'INFO'],
+  CUSTOMER_UPDATED: ['Membre modifié', 'CUSTOMER', 'INFO'],
+  CUSTOMER_ACTIVATED: ['Membre réactivé', 'CUSTOMER', 'INFO'],
+  CUSTOMER_DEACTIVATED: ['Membre désactivé', 'CUSTOMER', 'WARNING'],
+  PLAN_CREATED: ['Plan créé', 'SYSTEM', 'SUCCESS'],
+  PLAN_UPDATED: ['Plan modifié', 'SYSTEM', 'INFO'],
+  PLAN_PAUSED: ['Plan mis en pause', 'SYSTEM', 'WARNING'],
+  PLAN_RESUMED: ['Plan réactivé', 'SYSTEM', 'INFO'],
+  LOGIN: ['Connexion', 'SECURITY', 'INFO'],
+  PASSWORD_CHANGED: ['Mot de passe modifié', 'SECURITY', 'WARNING'],
+  SETTINGS_UPDATED: ['Paramètres modifiés', 'SECURITY', 'WARNING'],
+  ACCOUNT_CREATED: ['Compte créé', 'SECURITY', 'SUCCESS'],
+  MERCHANT_SUSPENDED: ['Compte suspendu par la plateforme', 'SECURITY', 'FAILED'],
+  MERCHANT_REACTIVATED: ['Compte réactivé par la plateforme', 'SECURITY', 'INFO'],
+};
+
+function describe(log: AuditLog): string {
+  const m = log.metadata ?? {};
+  if (log.action === 'SETTINGS_UPDATED') return m.waveKeysChanged ? 'Clés Wave modifiées' : `Champs : ${(m.fields ?? []).join(', ')}`;
+  if (log.action === 'PAYMENT_FAILED') return `${m.reference ?? ''} — ${m.reason ?? 'refusé'}`;
+  if (log.action === 'PAYMENT_STARTED') return `${m.reference ?? ''} via ${m.channel === 'om' ? 'Orange Money' : 'Wave'}${m.provider === 'simulator' ? ' (simulé)' : ''}`;
+  if (m.title) return String(m.title);
+  if (m.name) return String(m.name);
+  if (m.count !== undefined) return `${m.count} élément(s)`;
+  return [m.reference, m.invoice].filter(Boolean).join(' • ') || log.entity;
+}
+
+const toActivity = (log: AuditLog): ActivityLog => {
+  const [event, type, status] = ACTIONS[log.action] ?? [log.action, 'SYSTEM', 'INFO'];
+  return {
+    id: log.id,
+    type,
+    event,
+    details: describe(log),
+    user: log.actor === 'SYSTEM' ? 'Système' : log.actor === 'WEBHOOK' ? 'Opérateur' : log.actor === 'CLIENT' ? 'Membre' : log.actor,
+    time: new Date(log.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+    status,
+    amount: log.metadata?.amount,
+  };
+};
 
 export const History: React.FC = () => {
   const [filter, setFilter] = useState<'ALL' | ActivityLog['type']>('ALL');
   const [search, setSearch] = useState('');
+  const [logs, setLogs] = useState<ActivityLog[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api<{ logs: AuditLog[] }>('/merchant/history')
+      .then(r => setLogs(r.logs.map(toActivity)))
+      .finally(() => setLoading(false));
+  }, []);
 
   const filteredHistory = useMemo(() => {
-    return MOCK_HISTORY.filter(log => {
+    return logs.filter(log => {
       const matchesFilter = filter === 'ALL' || log.type === filter;
-      const matchesSearch = log.event.toLowerCase().includes(search.toLowerCase()) || 
+      const matchesSearch = log.event.toLowerCase().includes(search.toLowerCase()) ||
                            log.details.toLowerCase().includes(search.toLowerCase());
       return matchesFilter && matchesSearch;
     });
-  }, [filter, search]);
+  }, [filter, search, logs]);
+
+  const exportCsv = () => {
+    const cell = (v: unknown) => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const rows = [['Date', 'Événement', 'Origine', 'Détails', 'Montant'], ...filteredHistory.map(l => [l.time, l.event, l.user, l.details, l.amount ?? ''])];
+    const blob = new Blob(['\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `historique_fayeeku_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-8 pb-12">
@@ -71,7 +143,7 @@ export const History: React.FC = () => {
       <div className="bg-white rounded-[3rem] border border-slate-100 shadow-sm overflow-hidden">
         <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/30">
            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Journal d'Audit & Flux Financiers</h3>
-           <button className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all">
+           <button onClick={exportCsv} disabled={filteredHistory.length === 0} className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all">
              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
              </svg>
@@ -116,10 +188,10 @@ export const History: React.FC = () => {
                   <td className="px-10 py-8 text-right">
                     {log.amount ? (
                       <span className={`text-lg font-black ${log.status === 'SUCCESS' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {log.amount.toLocaleString()} <span className="text-[10px] text-slate-400 uppercase">FCFA</span>
+                        {log.amount.toLocaleString('fr-FR')} <span className="text-[10px] text-slate-400 uppercase">FCFA</span>
                       </span>
                     ) : (
-                      <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest italic">Action Système</span>
+                      <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest italic">—</span>
                     )}
                   </td>
                 </tr>
@@ -129,7 +201,7 @@ export const History: React.FC = () => {
                   <td colSpan={4} className="px-10 py-20 text-center">
                     <div className="flex flex-col items-center gap-4">
                        <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center text-slate-200 text-3xl">📭</div>
-                       <p className="text-slate-400 font-bold">Aucune activité correspondant à vos critères.</p>
+                       <p className="text-slate-400 font-bold">{loading ? 'Chargement…' : 'Aucune activité correspondant à vos critères.'}</p>
                     </div>
                   </td>
                 </tr>
@@ -139,14 +211,7 @@ export const History: React.FC = () => {
         </div>
       </div>
 
-      {/* Pagination Placeholder */}
-      <div className="flex justify-center items-center gap-2">
-         <button className="w-10 h-10 bg-white border border-slate-100 rounded-xl flex items-center justify-center text-blue-600 font-black shadow-sm">1</button>
-         <button className="w-10 h-10 bg-white border border-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-bold hover:bg-slate-50">2</button>
-         <button className="w-10 h-10 bg-white border border-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-bold hover:bg-slate-50">3</button>
-         <span className="px-4 text-slate-300 font-black">...</span>
-         <button className="w-10 h-10 bg-white border border-slate-100 rounded-xl flex items-center justify-center text-slate-400 font-bold hover:bg-slate-50">12</button>
-      </div>
+      <p className="text-center text-[11px] text-slate-400">300 dernières actions affichées.</p>
     </div>
   );
 };

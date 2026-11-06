@@ -1,74 +1,101 @@
 
 import React, { useState, useEffect } from 'react';
-import { useMerchantData } from '../hooks/useMerchantData';
-import { PaymentStatus } from '../types';
+import { api, errorMessage } from '../services/api';
 
-export const PaymentPage: React.FC = () => {
-  const { addTransaction } = useMerchantData();
+// Page publique ouverte par le membre depuis son lien personnel /pay/<jeton>.
+// Le paiement lui-même se fait chez le fournisseur (application Wave, ou simulateur en démonstration) ;
+// au retour, la page attend la confirmation envoyée au serveur par le fournisseur.
+
+interface PayInfo {
+  merchant: { businessName: string; logo: string };
+  customer: { firstName: string };
+  plan: { title: string; frequency: string };
+  subscriptionStatus: string;
+  active: boolean;
+  invoice: { reference: string; amount: number; dueAt: string; status: 'PENDING' | 'FAILED' } | null;
+  providers: { channel: 'wave' | 'om'; simulated: boolean }[];
+}
+
+type Step = 'loading' | 'selection' | 'redirecting' | 'confirming' | 'success' | 'failed' | 'pending' | 'error';
+
+const fcfa = (n: number) => n.toLocaleString('fr-FR');
+const dateFr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const Check = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>
+);
+
+export const PaymentPage: React.FC<{ token: string }> = ({ token }) => {
+  const [info, setInfo] = useState<PayInfo | null>(null);
   const [method, setMethod] = useState<'wave' | 'om' | null>(null);
-  const [phone, setPhone] = useState('');
-  const [step, setStep] = useState<'selection' | 'processing' | 'ussd' | 'success'>('selection');
-  const [paymentDetails, setPaymentDetails] = useState({
-    amount: 25000,
-    motif: 'Renouvellement Abonnement',
-    merchant: 'Xarala Academy'
-  });
+  const [step, setStep] = useState<Step>('loading');
+  const [message, setMessage] = useState('');
+  const [receipt, setReceipt] = useState<{ reference: string; amount: number } | null>(null);
+
+  const load = () =>
+    api<PayInfo>(`/pay/${encodeURIComponent(token)}`, { auth: false }).then((data) => {
+      setInfo(data);
+      return data;
+    });
 
   useEffect(() => {
-    const path = window.location.pathname;
-    const token = path.split('/pay/')[1];
-    if (token) {
-      setPaymentDetails({
-        amount: 25000,
-        motif: 'Renouvellement Abonnement',
-        merchant: 'Xarala Academy'
-      });
-    }
-  }, []);
-
-  const handleSelectMethod = (m: 'wave' | 'om') => {
-    setMethod(m);
-    if (!phone) {
-      setPhone('77 450 12 34');
-    }
-  };
-
-  const handlePay = () => {
-    if (!phone) return alert('Veuillez entrer votre numéro de téléphone.');
-    setStep('processing');
-
-    setTimeout(() => {
-      setStep('ussd');
-      setTimeout(() => {
-        setStep('success');
-
-        // Enregistre la transaction dans les données du marchand pour qu'elle apparaisse au tableau de bord
-        addTransaction({
-          reference: `FAY-${Math.floor(1000 + Math.random() * 9000)}`,
-          customerId: '',
-          customerName: 'Client Externe', // In a real app, this would be linked to the token
-          amount: paymentDetails.amount,
-          currency: 'XOF',
-          status: PaymentStatus.SUCCESS,
-          provider: method!,
-          description: paymentDetails.motif
-        });
-
-        // Also trigger a simulated notification for the merchant
-        const existingNotifications = JSON.parse(localStorage.getItem('fayekou_notifications') || '[]');
-        const newNotification = {
-          id: Date.now().toString(),
-          type: 'payment_success',
-          title: 'Paiement Reçu',
-          message: `Nouveau paiement de ${paymentDetails.amount.toLocaleString()} FCFA reçu via ${method === 'wave' ? 'Wave' : 'Orange Money'}.`,
-          time: 'À l\'instant',
-          read: false
+    const transactionId = new URLSearchParams(window.location.search).get('transaction');
+    load()
+      .then(() => {
+        if (!transactionId) return setStep('selection');
+        // Retour du fournisseur : on attend la confirmation (jusqu'à 1 minute)
+        setStep('confirming');
+        let tries = 0;
+        const poll = async () => {
+          try {
+            const tx = await api<{ status: string; reference: string; amount: number; failureReason?: string }>(
+              `/pay/${encodeURIComponent(token)}/transactions/${encodeURIComponent(transactionId)}`,
+              { auth: false },
+            );
+            if (tx.status === 'SUCCESS') {
+              setReceipt({ reference: tx.reference, amount: tx.amount });
+              return setStep('success');
+            }
+            if (tx.status === 'FAILED') {
+              setMessage(tx.failureReason || 'Le paiement n’a pas abouti.');
+              await load();
+              return setStep('failed');
+            }
+            if (++tries < 30) setTimeout(poll, 2000);
+            else setStep('pending');
+          } catch (e) {
+            setMessage(errorMessage(e));
+            setStep('error');
+          }
         };
-        localStorage.setItem('fayekou_notifications', JSON.stringify([newNotification, ...existingNotifications]));
+        poll();
+      })
+      .catch((e) => {
+        setMessage(errorMessage(e));
+        setStep('error');
+      });
+  }, [token]);
 
-      }, 4000);
-    }, 2000);
+  const handlePay = async () => {
+    if (!method) return;
+    setStep('redirecting');
+    try {
+      const res = await api<{ redirectUrl: string }>(`/pay/${encodeURIComponent(token)}/checkout`, { method: 'POST', body: { channel: method }, auth: false });
+      window.location.href = res.redirectUrl;
+    } catch (e) {
+      setMessage(errorMessage(e));
+      setStep('failed');
+    }
   };
+
+  const restart = () => {
+    window.history.replaceState(null, '', `/pay/${encodeURIComponent(token)}`);
+    setMessage('');
+    setStep('selection');
+  };
+
+  const simulated = info?.providers.find((p) => p.channel === method)?.simulated ?? info?.providers.every((p) => p.simulated);
+  const amount = receipt?.amount ?? info?.invoice?.amount ?? 0;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6 font-sans selection:bg-blue-100">
@@ -80,28 +107,57 @@ export const PaymentPage: React.FC = () => {
 
       <div className="w-full max-w-[440px] bg-white rounded-[2.5rem] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] overflow-hidden border border-slate-100 relative">
 
-        {/* Dynamic Header - Minimal & Elegant */}
-        <div className="p-10 pb-6 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-50 rounded-full border border-slate-100 mb-6">
-            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></div>
-            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Paiement Sécurisé</span>
-          </div>
+        {step === 'loading' && (
+          <div className="p-20 flex justify-center"><div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-100 border-t-slate-900" /></div>
+        )}
 
-          <div className="space-y-1">
-            <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">{paymentDetails.merchant}</p>
-            <h3 className="text-5xl font-black text-slate-900 tracking-tighter">
-              {paymentDetails.amount.toLocaleString()} <span className="text-xl text-slate-300 font-medium">CFA</span>
-            </h3>
-            <p className="text-slate-500 text-sm font-medium pt-2">{paymentDetails.motif}</p>
+        {step === 'error' && (
+          <div className="p-12 text-center space-y-4">
+            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Lien indisponible</h3>
+            <p className="text-slate-500 text-sm">{message || 'Ce lien de paiement est introuvable.'} Vérifiez le lien reçu ou contactez l’établissement.</p>
           </div>
-        </div>
+        )}
 
-        {step === 'selection' && (
+        {info && step !== 'loading' && step !== 'error' && (
+          <div className="p-10 pb-6 text-center">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-slate-50 rounded-full border border-slate-100 mb-6">
+              <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></div>
+              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Bonjour {info.customer.firstName}</span>
+            </div>
+            <div className="space-y-1">
+              <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">{info.merchant.businessName}</p>
+              {(info.invoice || receipt) && (
+                <h3 className="text-5xl font-black text-slate-900 tracking-tighter">
+                  {fcfa(amount)} <span className="text-xl text-slate-300 font-medium">CFA</span>
+                </h3>
+              )}
+              <p className="text-slate-500 text-sm font-medium pt-2">{info.plan.title}</p>
+              {info.invoice && step === 'selection' && (
+                <p className={`text-xs font-bold pt-1 ${info.invoice.status === 'FAILED' ? 'text-rose-500' : 'text-slate-400'}`}>
+                  {info.invoice.status === 'FAILED' ? 'Impayé — échéance du ' : 'Échéance du '}{dateFr(info.invoice.dueAt)}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {step === 'selection' && info && !info.active && (
+          <div className="p-10 pt-2 text-center text-sm text-slate-500">Ce lien n’est plus actif. Contactez {info.merchant.businessName}.</div>
+        )}
+
+        {step === 'selection' && info?.active && !info.invoice && (
+          <div className="p-10 pt-2 text-center space-y-3">
+            <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto text-2xl font-black">✓</div>
+            <p className="font-black text-slate-900">Vous êtes à jour</p>
+            <p className="text-sm text-slate-500">Aucun paiement n’est attendu pour le moment. Vous recevrez un rappel avant la prochaine échéance.</p>
+          </div>
+        )}
+
+        {step === 'selection' && info?.active && info.invoice && (
           <div className="p-10 pt-4 space-y-8">
-            {/* Method Selection - Premium Cards */}
             <div className="grid grid-cols-2 gap-4">
               <button
-                onClick={() => handleSelectMethod('wave')}
+                onClick={() => setMethod('wave')}
                 className={`group relative p-6 rounded-[2rem] border-2 transition-all duration-500 flex flex-col items-center gap-4 ${method === 'wave'
                     ? 'border-blue-600 bg-blue-50/30 ring-4 ring-blue-50'
                     : 'border-slate-50 bg-slate-50/50 hover:border-slate-200 hover:bg-white'
@@ -111,14 +167,12 @@ export const PaymentPage: React.FC = () => {
                   }`}>W</div>
                 <span className={`text-xs font-black uppercase tracking-widest transition-colors ${method === 'wave' ? 'text-blue-600' : 'text-slate-400'}`}>Wave</span>
                 {method === 'wave' && (
-                  <div className="absolute top-3 right-3 w-5 h-5 bg-blue-600 rounded-full flex items-center justify-center text-white shadow-sm animate-in zoom-in">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>
-                  </div>
+                  <div className="absolute top-3 right-3 w-5 h-5 bg-blue-600 rounded-full flex items-center justify-center text-white shadow-sm animate-in zoom-in"><Check /></div>
                 )}
               </button>
 
               <button
-                onClick={() => handleSelectMethod('om')}
+                onClick={() => setMethod('om')}
                 className={`group relative p-6 rounded-[2rem] border-2 transition-all duration-500 flex flex-col items-center gap-4 ${method === 'om'
                     ? 'border-orange-500 bg-orange-50/30 ring-4 ring-orange-50'
                     : 'border-slate-50 bg-slate-50/50 hover:border-slate-200 hover:bg-white'
@@ -128,34 +182,18 @@ export const PaymentPage: React.FC = () => {
                   }`}>OM</div>
                 <span className={`text-xs font-black uppercase tracking-widest transition-colors ${method === 'om' ? 'text-orange-600' : 'text-slate-400'}`}>Orange</span>
                 {method === 'om' && (
-                  <div className="absolute top-3 right-3 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center text-white shadow-sm animate-in zoom-in">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>
-                  </div>
+                  <div className="absolute top-3 right-3 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center text-white shadow-sm animate-in zoom-in"><Check /></div>
                 )}
               </button>
             </div>
 
             {method && (
-              <div className="space-y-6 animate-in slide-in-from-bottom-8 duration-700">
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center px-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Numéro de téléphone</label>
-                    <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full uppercase tracking-widest">Préreimpli</span>
-                  </div>
-                  <div className="relative group">
-                    <div className="absolute left-6 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                      <span className="text-slate-400 font-bold text-lg">+221</span>
-                      <div className="w-px h-4 bg-slate-200"></div>
-                    </div>
-                    <input
-                      type="tel"
-                      className="w-full bg-slate-50 border-2 border-slate-50 rounded-3xl pl-20 pr-6 py-5 font-black text-xl tracking-widest focus:bg-white focus:border-slate-900 outline-none transition-all shadow-sm"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
-                  </div>
-                </div>
-
+              <div className="space-y-4 animate-in slide-in-from-bottom-8 duration-700">
+                {simulated && (
+                  <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 text-center">
+                    Mode démonstration : aucun argent réel ne sera débité.
+                  </p>
+                )}
                 <button
                   onClick={handlePay}
                   className={`w-full py-6 rounded-[2rem] font-black text-lg transition-all shadow-2xl active:scale-[0.98] flex items-center justify-center gap-3 ${method === 'wave'
@@ -163,120 +201,73 @@ export const PaymentPage: React.FC = () => {
                       : 'bg-orange-500 text-white shadow-orange-200 hover:bg-orange-600'
                     }`}
                 >
-                  Confirmer le paiement
+                  Payer {fcfa(info.invoice.amount)} FCFA
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-5 h-5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                   </svg>
                 </button>
+                <p className="text-[11px] text-slate-400 text-center">Vous validerez le paiement avec votre code secret dans l’application {method === 'wave' ? 'Wave' : 'Orange Money'}.</p>
               </div>
             )}
-
-            <div className="flex flex-col items-center gap-6 pt-4">
-              <div className="flex items-center gap-3">
-                <div className="flex -space-x-2">
-                  <div className="w-6 h-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[8px] font-black">W</div>
-                  <div className="w-6 h-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[8px] font-black">OM</div>
-                </div>
-                <span className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em]">Partenaires Officiels</span>
-              </div>
-
-              <div className="flex items-center gap-2 opacity-30 hover:opacity-100 transition-opacity duration-500 cursor-default">
-                <span className="text-[9px] font-black text-slate-900 tracking-tighter uppercase">Powered by FAYEEKU OS</span>
-              </div>
-            </div>
           </div>
         )}
 
-        {step === 'processing' && (
-          <div className="p-20 text-center space-y-10 animate-in fade-in zoom-in duration-500">
-            <div className="relative w-28 h-28 mx-auto">
+        {(step === 'redirecting' || step === 'confirming') && (
+          <div className="p-16 text-center space-y-8 animate-in fade-in zoom-in duration-500">
+            <div className="relative w-24 h-24 mx-auto">
               <div className="absolute inset-0 border-[6px] border-slate-50 rounded-full"></div>
               <div className="absolute inset-0 border-[6px] border-slate-900 rounded-full border-t-transparent animate-spin"></div>
-              <div className="absolute inset-4 bg-slate-50 rounded-full flex items-center justify-center">
-                <span className="text-xl font-black text-slate-900">F</span>
-              </div>
             </div>
             <div className="space-y-3">
-              <h3 className="text-2xl font-black text-slate-900 tracking-tight">Sécurisation...</h3>
-              <p className="text-slate-400 text-sm font-medium">Nous préparons votre transaction</p>
+              <h3 className="text-2xl font-black text-slate-900 tracking-tight">{step === 'redirecting' ? 'Ouverture du paiement…' : 'Confirmation en cours…'}</h3>
+              <p className="text-slate-400 text-sm font-medium">{step === 'redirecting' ? 'Vous allez être redirigé vers votre application de paiement.' : 'Nous attendons la confirmation de l’opérateur.'}</p>
             </div>
           </div>
         )}
 
-        {step === 'ussd' && (
-          <div className="p-12 text-center space-y-10 animate-in slide-in-from-bottom-12 duration-700">
-            <div className="w-32 h-32 bg-slate-900 text-white rounded-[3rem] flex items-center justify-center mx-auto shadow-2xl relative overflow-hidden group">
-              <div className="absolute inset-0 bg-blue-600/20 animate-pulse"></div>
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-12 h-12 relative z-10 animate-bounce">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-              </svg>
-            </div>
-            <div className="space-y-4">
-              <h3 className="text-3xl font-black text-slate-900 tracking-tight">Action requise</h3>
-              <p className="text-slate-500 text-sm font-medium leading-relaxed px-4">
-                Une notification de paiement a été envoyée au <br />
-                <span className="inline-block mt-2 px-4 py-1 bg-slate-100 rounded-full font-black text-slate-900">+221 {phone}</span>
-              </p>
-            </div>
-            <div className="p-6 bg-blue-50/50 rounded-[2rem] border border-blue-100/50">
-              <p className="text-xs font-bold text-blue-900 leading-relaxed">
-                Veuillez valider l'opération en saisissant votre <span className="font-black underline underline-offset-4">code secret</span> sur votre téléphone.
-              </p>
-            </div>
-            <div className="flex justify-center gap-1.5">
-              {[0, 1, 2].map(i => (
-                <div key={i} className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: `${i * 150}ms` }}></div>
-              ))}
-            </div>
+        {step === 'pending' && (
+          <div className="p-12 text-center space-y-6">
+            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Paiement en attente</h3>
+            <p className="text-slate-500 text-sm">La confirmation n’est pas encore arrivée. Si vous avez validé le paiement, il apparaîtra automatiquement : vous pouvez fermer cette page.</p>
           </div>
         )}
 
-        {step === 'success' && (
-          <div className="p-12 text-center space-y-10 animate-in zoom-in duration-700">
-            <div className="w-32 h-32 bg-emerald-500 text-white rounded-[3rem] flex items-center justify-center mx-auto shadow-[0_20px_40px_rgba(16,185,129,0.3)] rotate-6 hover:rotate-0 transition-all duration-500">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={4} stroke="currentColor" className="w-14 h-14">
+        {step === 'failed' && (
+          <div className="p-12 pt-4 text-center space-y-6">
+            <p className="text-sm font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-2xl px-4 py-3">{message}</p>
+            <button onClick={restart} className="w-full py-5 bg-slate-900 text-white font-black rounded-[2rem] hover:bg-slate-800 transition-all">Réessayer</button>
+          </div>
+        )}
+
+        {step === 'success' && receipt && (
+          <div className="p-12 pt-4 text-center space-y-10 animate-in zoom-in duration-700">
+            <div className="w-28 h-28 bg-emerald-500 text-white rounded-[3rem] flex items-center justify-center mx-auto shadow-[0_20px_40px_rgba(16,185,129,0.3)] rotate-6">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={4} stroke="currentColor" className="w-12 h-12">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
               </svg>
             </div>
             <div className="space-y-3">
               <h3 className="text-4xl font-black text-slate-900 tracking-tighter">Terminé !</h3>
-              <p className="text-slate-400 font-medium">
-                Paiement de <span className="text-slate-900 font-black">{paymentDetails.amount.toLocaleString()} CFA</span> confirmé.
-              </p>
+              <p className="text-slate-400 font-medium">Paiement de <span className="text-slate-900 font-black">{fcfa(receipt.amount)} CFA</span> confirmé.</p>
             </div>
             <div className="bg-slate-50 p-8 rounded-[2.5rem] border border-slate-100 text-left space-y-4">
               <div className="flex justify-between items-center">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Marchand</span>
-                <span className="text-xs font-black text-slate-900">{paymentDetails.merchant}</span>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bénéficiaire</span>
+                <span className="text-xs font-black text-slate-900">{info?.merchant.businessName}</span>
               </div>
               <div className="w-full h-px bg-slate-200/50"></div>
               <div className="flex justify-between items-center">
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Référence</span>
-                <span className="text-[10px] font-mono font-bold text-slate-500">#TX-{Math.random().toString(36).substring(2, 8).toUpperCase()}</span>
+                <span className="text-[10px] font-mono font-bold text-slate-500">{receipt.reference}</span>
               </div>
             </div>
-            <button
-              onClick={() => window.location.href = '/'}
-              className="w-full py-6 bg-slate-900 text-white font-black rounded-[2rem] hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-200"
-            >
-              Fermer
-            </button>
           </div>
         )}
       </div>
 
-      {/* Bottom Security Footer */}
-      <div className="mt-10 flex items-center gap-6 opacity-40">
-        <div className="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path fillRule="evenodd" d="M12 1.5a.75.75 0 01.75.75V4.5a.75.75 0 01-1.5 0V2.25A.75.75 0 0112 1.5zM5.636 4.136a.75.75 0 011.06 0l1.592 1.591a.75.75 0 01-1.061 1.06l-1.591-1.59a.75.75 0 010-1.061zm12.728 0a.75.75 0 010 1.06l-1.591 1.592a.75.75 0 01-1.06-1.061l1.591-1.591a.75.75 0 011.06 0zm-12.728 15.728a.75.75 0 010-1.06l1.591-1.592a.75.75 0 111.061 1.061l-1.592 1.591a.75.75 0 01-1.06 0zm12.728 0a.75.75 0 01-1.06 0l-1.591-1.591a.75.75 0 111.06-1.061l1.592 1.592a.75.75 0 010 1.061zM24 12a.75.75 0 01-.75.75H21a.75.75 0 010-1.5h2.25A.75.75 0 0124 12zM3 12a.75.75 0 01-.75.75H0a.75.75 0 010-1.5h2.25A.75.75 0 013 12z" clipRule="evenodd" /></svg>
-          <span className="text-[9px] font-black uppercase tracking-widest">PCI-DSS Compliant</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4"><path fillRule="evenodd" d="M12 1.5a.75.75 0 01.75.75V4.5a.75.75 0 01-1.5 0V2.25A.75.75 0 0112 1.5zM5.636 4.136a.75.75 0 011.06 0l1.592 1.591a.75.75 0 01-1.061 1.06l-1.591-1.59a.75.75 0 010-1.061zm12.728 0a.75.75 0 010 1.06l-1.591 1.592a.75.75 0 01-1.06-1.061l1.591-1.591a.75.75 0 011.06 0zm-12.728 15.728a.75.75 0 010-1.06l1.591-1.592a.75.75 0 111.061 1.061l-1.592 1.591a.75.75 0 01-1.06 0zm12.728 0a.75.75 0 01-1.06 0l-1.591-1.591a.75.75 0 111.06-1.061l1.592 1.592a.75.75 0 010 1.061zM24 12a.75.75 0 01-.75.75H21a.75.75 0 010-1.5h2.25A.75.75 0 0124 12zM3 12a.75.75 0 01-.75.75H0a.75.75 0 010-1.5h2.25A.75.75 0 013 12z" clipRule="evenodd" /></svg>
-          <span className="text-[9px] font-black uppercase tracking-widest">SSL Encryption</span>
-        </div>
+      <div className="mt-10 opacity-40">
+        <span className="text-[9px] font-black uppercase tracking-widest">Paiement traité par Wave ou Orange Money • Fayeeku ne conserve aucune donnée bancaire</span>
       </div>
     </div>
   );
 };
-

@@ -25,11 +25,11 @@ export function createApp() {
       // L'interface charge Tailwind et des polices depuis des CDN : politique adaptée en conséquence
       contentSecurityPolicy: {
         directives: {
-          'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com', 'https://esm.sh'],
+          'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.tailwindcss.com'],
           'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           'font-src': ["'self'", 'https://fonts.gstatic.com'],
-          'img-src': ["'self'", 'data:', 'https://ui-avatars.com'],
-          'connect-src': ["'self'", 'https://esm.sh'],
+          'img-src': ["'self'", 'data:'],
+          'connect-src': ["'self'"],
         },
       },
     }),
