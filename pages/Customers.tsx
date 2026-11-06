@@ -2,7 +2,8 @@
 import React, { useState } from 'react';
 import { Customer } from '../types';
 import { CSVImportModal } from '../components/CSVImportModal';
-import { Button, Input, Badge, ConfirmationModal, Toast, cn } from '../components/ui';
+import { Button, Input, Badge, ConfirmationModal, Toast, Pagination, cn } from '../components/ui';
+import { usePagination } from '../hooks/usePagination';
 
 import { useMerchantData } from '../hooks/useMerchantData';
 import { errorMessage } from '../services/api';
@@ -79,6 +80,7 @@ export const Customers: React.FC = () => {
     c.phone.includes(searchTerm) ||
     c.email?.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  const { pageItems: pageCustomers, pagination } = usePagination(filteredCustomers, 10, searchTerm);
 
   const [selectedMemberHistory, setSelectedMemberHistory] = useState<Customer | null>(null);
 
@@ -144,7 +146,7 @@ export const Customers: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filteredCustomers.map((member) => (
+              {pageCustomers.map((member) => (
                 <tr key={member.id} className="hover:bg-slate-50/50 transition-colors group">
                   <td className="px-10 py-7">
                     <div className="flex items-center gap-5">
@@ -177,6 +179,7 @@ export const Customers: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination {...pagination} className="border-t border-slate-50 px-10" />
       </div>
 
       {/* Member History Drawer Placeholder */}

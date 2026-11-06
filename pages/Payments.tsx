@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
-import { StatCard, Button, Badge, ConfirmationModal, Toast, cn } from '../components/ui';
+import { StatCard, Button, Badge, ConfirmationModal, Toast, Pagination, cn } from '../components/ui';
+import { usePagination } from '../hooks/usePagination';
 import { PaymentStatus } from '../types';
 
 import { useMerchantData } from '../hooks/useMerchantData';
@@ -30,6 +31,7 @@ export const Payments: React.FC = () => {
     const [selectedTx, setSelectedTx] = useState<any>(null);
 
     const filtered = transactions.filter(tx => filter === 'ALL' || tx.status === filter);
+    const { pageItems, pagination } = usePagination(filtered, 10, filter);
 
     const handleRelance = (tx: any) => {
         setSelectedTx(tx);
@@ -88,7 +90,7 @@ export const Payments: React.FC = () => {
                         {filtered.length === 0 && (
                             <tr><td colSpan={5} className="px-8 py-12 text-center text-sm text-slate-400">Aucune échéance dans cette catégorie.</td></tr>
                         )}
-                        {filtered.map((tx) => (
+                        {pageItems.map((tx) => (
                             <tr key={tx.id} className="hover:bg-slate-50/50 transition-colors group">
                                 <td className="px-8 py-6">
                                     <p className="font-black text-slate-900">{tx.customerName}</p>
@@ -123,6 +125,7 @@ export const Payments: React.FC = () => {
                         ))}
                     </tbody>
                 </table>
+                <Pagination {...pagination} className="border-t border-slate-50 px-8" />
             </div>
 
             <ConfirmationModal

@@ -1,7 +1,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { Frequency, IntervalUnit, PlanLink, Subscription } from '../types';
-import { Button, Input, Badge, ConfirmationModal, Toast, cn } from '../components/ui';
+import { Button, Input, Badge, ConfirmationModal, Toast, Pagination, cn } from '../components/ui';
+import { usePagination } from '../hooks/usePagination';
 import { useMerchantData } from '../hooks/useMerchantData';
 import { errorMessage } from '../services/api';
 
@@ -28,6 +29,7 @@ const emptyForm = () => ({
 
 export const Subscriptions: React.FC = () => {
   const { members, subscriptions, addSubscription, updateSubscription, toggleSubscriptionStatus, getPlanLinks } = useMerchantData();
+  const { pageItems: pagePlans, pagination } = usePagination(subscriptions, 6);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<Subscription | null>(null);
   const [links, setLinks] = useState<PlanLink[] | null>(null);
@@ -174,7 +176,7 @@ export const Subscriptions: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {subscriptions.map((item) => (
+        {pagePlans.map((item) => (
           <div key={item.id} className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group overflow-hidden relative">
             <div className="flex justify-between items-start mb-6">
               <div className="flex items-center gap-2">
@@ -238,6 +240,7 @@ export const Subscriptions: React.FC = () => {
           </div>
         ))}
       </div>
+      <Pagination {...pagination} sizes={[6, 12, 24]} />
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xl flex items-center justify-center z-[200] p-4 md:p-10 animate-in fade-in duration-300">

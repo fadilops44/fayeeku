@@ -4,7 +4,8 @@ import { BarChart3, Users, Zap, Gem, Search, Download, Slash, ShieldCheck, Setti
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { api, errorMessage } from '../services/api';
-import { Toast } from '../components/ui';
+import { Toast, Pagination } from '../components/ui';
+import { usePagination } from '../hooks/usePagination';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -70,6 +71,7 @@ export const AdminPanel: React.FC<{ initialTab?: 'hub' | 'merchants' | 'roles' |
     () => (data?.merchants ?? []).filter(m => `${m.name} ${m.email}`.toLowerCase().includes(search.toLowerCase())),
     [data, search],
   );
+  const { pageItems: pageMerchants, pagination } = usePagination(merchants, 10, search);
 
   const toggleMerchant = async (m: Merchant) => {
     try {
@@ -227,7 +229,7 @@ export const AdminPanel: React.FC<{ initialTab?: 'hub' | 'merchants' | 'roles' |
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {merchants.map((m) => (
+                  {pageMerchants.map((m) => (
                     <tr key={m.id} className="hover:bg-slate-50/30 transition-colors group">
                       <td className="px-10 py-8">
                         <div className="flex items-center gap-5">
@@ -272,6 +274,7 @@ export const AdminPanel: React.FC<{ initialTab?: 'hub' | 'merchants' | 'roles' |
                 </tbody>
               </table>
             </div>
+            <Pagination {...pagination} className="border-t border-slate-50 px-10" />
           </div>
         </div>
       )}

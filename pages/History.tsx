@@ -1,6 +1,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { api } from '../services/api';
+import { Pagination } from '../components/ui';
+import { usePagination } from '../hooks/usePagination';
 
 // Journal d'audit du marchand : chaque action (connexion, paiement, relance, modification) y est tracée.
 
@@ -94,6 +96,7 @@ export const History: React.FC = () => {
       return matchesFilter && matchesSearch;
     });
   }, [filter, search, logs]);
+  const { pageItems, pagination } = usePagination(filteredHistory, 10, `${filter}|${search}`);
 
   const exportCsv = () => {
     const cell = (v: unknown) => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -162,7 +165,7 @@ export const History: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filteredHistory.map((log) => (
+              {pageItems.map((log) => (
                 <tr key={log.id} className="hover:bg-slate-50/80 transition-all group">
                   <td className="px-10 py-8">
                     <div className="flex items-center gap-4">
@@ -209,9 +212,10 @@ export const History: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination {...pagination} className="border-t border-slate-50 px-10" />
       </div>
 
-      <p className="text-center text-[11px] text-slate-400">300 dernières actions affichées.</p>
+      <p className="text-center text-[11px] text-slate-400">Seules les 300 dernières actions sont chargées.</p>
     </div>
   );
 };

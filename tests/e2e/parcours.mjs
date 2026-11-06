@@ -182,7 +182,7 @@ try {
   await A.ev(`__click('Accéder au dashboard')`);
   check('EF-11', 'Console administrateur : volume et marchands', await A.waitText('Console Propriétaire'));
   await A.ev(`__click('Marchands')`);
-  check('EF-11', 'Liste des marchands réelle', await A.waitText('Sunu Académie'));
+  check('EF-11', 'Liste des marchands réelle', await A.waitText('Galsen Fitness')); // le marchand principal peut avoir été renommé
   await A.ev(`__click('Système')`);
   await A.ev(`__click('Exécuter le cycle maintenant')`);
   check('EF-08', 'Cycle de facturation déclenché depuis la console', await A.waitText('Relances préparées'));

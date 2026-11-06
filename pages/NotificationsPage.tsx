@@ -1,6 +1,7 @@
 
 import React from 'react';
-import { Badge, cn } from '../components/ui';
+import { Badge, Pagination, cn } from '../components/ui';
+import { usePagination } from '../hooks/usePagination';
 
 import { useMerchantData } from '../hooks/useMerchantData';
 
@@ -26,6 +27,8 @@ const TYPE_LABEL: Record<string, string> = {
 
 export const NotificationsPage: React.FC = () => {
     const { notifications, messages, markMessageSent } = useMerchantData();
+    const { pageItems: pageMessages, pagination: messagesPagination } = usePagination(messages, 5);
+    const { pageItems: pageNotifications, pagination: notificationsPagination } = usePagination(notifications, 10);
 
     // Ouvre WhatsApp avec le message prérempli, puis le retire de la liste « à envoyer »
     const send = (id: string, link: string) => {
@@ -44,7 +47,7 @@ export const NotificationsPage: React.FC = () => {
                     <p className="bg-white p-8 rounded-[2.5rem] border border-slate-100 text-sm text-slate-400">Aucun message en attente. Les rappels apparaîtront ici à J-2, J-1, le jour de l’échéance puis en cas de retard.</p>
                 ) : (
                     <div className="space-y-3">
-                        {messages.map((m) => (
+                        {pageMessages.map((m) => (
                             <div key={m.id} className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center gap-4">
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-3 flex-wrap">
@@ -58,6 +61,7 @@ export const NotificationsPage: React.FC = () => {
                                 </button>
                             </div>
                         ))}
+                        <Pagination {...messagesPagination} className="px-2" />
                     </div>
                 )}
             </section>
@@ -70,7 +74,7 @@ export const NotificationsPage: React.FC = () => {
 
                 <div className="space-y-4">
                     {notifications.length === 0 && <p className="text-sm text-slate-400">Aucune notification.</p>}
-                    {notifications.map((n) => (
+                    {pageNotifications.map((n) => (
                         <div key={n.id} className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm flex items-center gap-6 group hover:shadow-lg transition-all">
                             <div className={cn(
                                 "w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 border-4 border-white shadow-sm transition-transform group-hover:scale-110",
@@ -94,6 +98,7 @@ export const NotificationsPage: React.FC = () => {
                             <div className="hidden sm:inline-flex"><Badge variant={n.status}>{TYPE_LABEL[n.type] ?? n.type}</Badge></div>
                         </div>
                     ))}
+                    <Pagination {...notificationsPagination} className="px-2" />
                 </div>
             </section>
         </div>

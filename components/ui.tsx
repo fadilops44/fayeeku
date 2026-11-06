@@ -1,6 +1,7 @@
 import React from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import type { PaginationState } from '../hooks/usePagination';
 
 /** Standard Tailwind Merge utility */
 export function cn(...inputs: ClassValue[]) {
@@ -269,5 +270,53 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'success', isVisib
                 {message}
             </div>
         </div>
+    );
+};
+
+/** PAGINATION — sous une liste découpée par usePagination */
+interface PaginationProps extends PaginationState {
+    sizes?: number[];
+    className?: string;
+}
+
+// Numéros affichés : la première, la dernière et les voisines de la page courante ; « … » entre deux trous
+function pageNumbers(page: number, pageCount: number): (number | '…')[] {
+    const keep = [...new Set([1, page - 1, page, page + 1, pageCount])].filter(p => p >= 1 && p <= pageCount).sort((a, b) => a - b);
+    return keep.flatMap((p, i) => (i > 0 && p - keep[i - 1] > 1 ? ['…' as const, p] : [p]));
+}
+
+export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, pageSize, total, setPage, setPageSize, sizes = [5, 10, 25, 50], className }) => {
+    if (total === 0) return null;
+    const from = (page - 1) * pageSize + 1;
+    const to = Math.min(page * pageSize, total);
+    const arrow = 'w-9 h-9 rounded-xl flex items-center justify-center font-black text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent';
+
+    return (
+        <nav aria-label="Pagination" className={cn('flex flex-wrap items-center justify-between gap-4 px-6 py-5 text-xs font-bold text-slate-500', className)}>
+            <span>{from}–{to} sur {total}</span>
+            <div className="flex items-center gap-1">
+                <button type="button" className={arrow} disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Page précédente">‹</button>
+                {pageNumbers(page, pageCount).map((p, i) => p === '…'
+                    ? <span key={`e${i}`} className="w-9 text-center text-slate-300">…</span>
+                    : (
+                        <button
+                            key={p}
+                            type="button"
+                            onClick={() => setPage(p)}
+                            aria-current={p === page ? 'page' : undefined}
+                            className={cn('min-w-9 h-9 px-2 rounded-xl font-black', p === page ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100')}
+                        >
+                            {p}
+                        </button>
+                    ))}
+                <button type="button" className={arrow} disabled={page === pageCount} onClick={() => setPage(page + 1)} aria-label="Page suivante">›</button>
+            </div>
+            <label className="flex items-center gap-2">
+                Par page
+                <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 font-black text-slate-700">
+                    {sizes.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+            </label>
+        </nav>
     );
 };
