@@ -68,7 +68,10 @@ async function main() {
   await prisma.merchant.create({ data: { businessName: 'Galsen Fitness (démo)', email: 'contact@galsen.test' } });
 
   const customers = [];
-  for (const [name, phone] of MEMBERS) {
+  // SEED_TEST_PHONE (facultatif, dans .env) : un vrai numéro pour essayer les relances WhatsApp
+  const testPhone = process.env.SEED_TEST_PHONE?.trim();
+  for (const [name, fakePhone] of MEMBERS) {
+    const phone = testPhone || fakePhone;
     customers.push(await prisma.customer.create({ data: { merchantId: merchant.id, name, phone, createdAt: new Date(Date.now() - 100 * DAY) } }));
   }
 
