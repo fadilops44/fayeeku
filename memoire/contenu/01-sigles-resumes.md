@@ -1,0 +1,56 @@
+#! Sigles et abréviations
+
+Tableau: Sigles et abréviations utilisés
+| Sigle | Signification |
+|---|---|
+| AES-GCM | *Advanced Encryption Standard — Galois/Counter Mode*, algorithme de chiffrement authentifié |
+| API | *Application Programming Interface*, interface de programmation d'une application |
+| BCEAO | Banque centrale des États de l'Afrique de l'Ouest |
+| CD | *Continuous Delivery*, livraison continue |
+| CDN | *Content Delivery Network*, réseau de diffusion de contenu |
+| CDP | Commission de protection des données personnelles (Sénégal) |
+| CI | *Continuous Integration*, intégration continue |
+| CSP | *Content Security Policy*, politique de sécurité du contenu d'une page web |
+| CSV | *Comma-Separated Values*, fichier de données tabulaires |
+| E221 | École 221 |
+| EF | Exigence fonctionnelle |
+| ENF | Exigence non fonctionnelle |
+| FCFA | Franc de la Communauté financière africaine (code ISO : XOF) |
+| GHCR | *GitHub Container Registry*, registre d'images de conteneurs de GitHub |
+| HMAC | *Hash-based Message Authentication Code*, code d'authentification de message |
+| HTTP(S) | *HyperText Transfer Protocol (Secure)* |
+| IA | Intelligence artificielle |
+| JWT | *JSON Web Token*, jeton d'authentification signé |
+| MoSCoW | *Must, Should, Could, Won't*, méthode de priorisation des exigences |
+| ORM | *Object-Relational Mapping*, correspondance entre objets et tables |
+| PDF | *Portable Document Format* |
+| QR code | *Quick Response code*, code-barres à deux dimensions |
+| SaaS | *Software as a Service*, logiciel accessible en ligne par abonnement |
+| SQL | *Structured Query Language* |
+| UML | *Unified Modeling Language*, langage de modélisation unifié |
+| VPS | *Virtual Private Server*, serveur virtuel |
+| p95 | 95ᵉ centile : valeur sous laquelle se trouvent 95 % des mesures |
+
+#! Résumé
+
+Au Sénégal, de nombreuses structures (écoles, centres de formation, salles de sport, associations) encaissent chaque mois des frais ou des cotisations. [[SOURCE À AJOUTER : ce constat doit s'appuyer sur le recueil des besoins réellement mené.]] Le paiement mobile, avec Wave et Orange Money, est devenu courant. Pourtant, le suivi de ces paiements reste souvent manuel : relances au cas par cas, retards découverts tardivement, rapprochements fastidieux. Une difficulté technique s'ajoute : l'API Wave Checkout, la seule documentation officielle consultée, ne permet pas de débiter un client sans son accord à chaque paiement.
+
+Ce mémoire présente **Fayeeku**, une plateforme en ligne (SaaS) qui automatise tout ce qui entoure le paiement, sans prélèvement automatique : le calendrier des échéances, un lien de paiement personnel par membre, des rappels WhatsApp préparés au bon moment, la suspension puis la réactivation des inscriptions impayées, des reçus vérifiables par QR code, le paiement en espèces et le paiement en plusieurs fois. L'argent est versé directement sur le compte du marchand : Fayeeku ne détient jamais de fonds.
+
+La démarche est itérative. Un prototype d'interface généré par IA a d'abord été analysé : il ne contenait aucun serveur et présentait des défauts bloquants. Les exigences ont ensuite été spécifiées et priorisées, puis l'architecture conçue : React, Express en TypeScript, PostgreSQL, Redis et Docker. Le serveur, les paiements signés, le cycle de facturation et les tests ont été développés avec l'assistance d'un agent d'IA, sous contrôle humain.
+
+Résultats : 53 cas de test définis, dont 49 exécutés et réussis. Ils comprennent 51 tests automatisés, un parcours complet de 21 vérifications dans un navigateur, des mesures de performance (95 % des réponses en moins de 125 ms sur le prototype) et un test de restauration. Limites : le paiement Wave réel n'a pas été testé faute de compte marchand, Orange Money est simulé, le pipeline CI/CD est écrit mais pas encore exécuté, et la solution n'est pas encore en ligne. [[À COMPLÉTER : principaux enseignements du recueil des besoins.]]
+
+**Mots clés :** paiement mobile ; encaissement récurrent ; SaaS ; Wave ; génie logiciel.
+
+#! Abstract
+
+In Senegal, many organisations (schools, training centres, gyms, associations) collect monthly fees or membership dues. [[SOURCE TO ADD: this statement must be supported by the needs analysis actually carried out.]] Mobile money, with Wave and Orange Money, has become common. However, tracking these payments is often still done by hand: case-by-case reminders, late payments discovered too late, tedious reconciliation. There is also a technical constraint: the Wave Checkout API, the only official documentation consulted, does not allow a customer to be debited without their approval for each payment.
+
+This thesis presents **Fayeeku**, an online platform (SaaS) that automates everything around the payment itself, without automatic debits: the schedule of instalments, a personal payment link for each member, WhatsApp reminders prepared at the right time, suspension and reactivation of unpaid memberships, receipts that can be verified with a QR code, cash payments and payment in several instalments. Money goes directly to the merchant's account: Fayeeku never holds funds.
+
+The approach is iterative. An AI-generated interface prototype was first analysed: it had no server and contained blocking defects. The requirements were then specified and prioritised, and the architecture designed: React, Express in TypeScript, PostgreSQL, Redis and Docker. The server, signed payment notifications, the billing cycle and the tests were developed with the help of an AI agent, under human supervision.
+
+Results: 53 test cases were defined, 49 of which were run and passed. They include 51 automated tests, a full 21-step browser scenario, performance measurements (95% of responses under 125 ms on the prototype) and a restore test. Limitations: real Wave payments were not tested because no merchant account was available, Orange Money is simulated, the CI/CD pipeline is written but has not yet been run, and the solution is not yet online. [[TO COMPLETE: main findings of the needs analysis.]]
+
+**Keywords:** mobile payment; recurring collection; SaaS; Wave; software engineering.

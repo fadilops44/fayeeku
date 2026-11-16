@@ -1,0 +1,557 @@
+# Partie 3 — Mise en œuvre
+
+Cette dernière partie décrit la réalisation de la solution (chapitre 6), sa vérification par les tests (chapitre 7), puis sa mise en service et l'usage d'un pipeline agentique (chapitre 8). Le canevas l'exige, et ces chapitres le font : distinguer ce qui a été réellement exécuté de ce qui est seulement prévu.
+
+## Chapitre 6 — Réalisation et développement
+
+### 6.1 Environnement de travail
+
+Tableau: Environnement de développement
+| Élément | Version utilisée |
+|---|---|
+| Poste | MacBook (processeur Apple Silicon), macOS |
+| Node.js | 24.13 sur le poste ; 22 dans l'image Docker |
+| TypeScript | 5.8 |
+| Base de données | PostgreSQL 16 (conteneur Docker) |
+| File de tâches | Redis 7 (conteneur Docker) |
+| Conteneurs | Docker Desktop, Docker Compose |
+| Gestion de versions | Git |
+| Éditeur | Visual Studio Code |
+| Navigateur de test | Google Chrome, piloté sans interface pour les tests de bout en bout |
+| Assistance IA | Claude Code (modèle Claude Opus 5.5, Anthropic) ; Google AI Studio pour le prototype initial |
+
+Pour ne pas entrer en conflit avec d'autres projets du poste, des ports dédiés ont été choisis :
+
+- 3010 pour l'interface ;
+- 4100 pour l'API ;
+- 5434 pour PostgreSQL ;
+- 6381 pour Redis.
+
+### 6.2 Organisation du dépôt
+
+```
+fayeeku/
+├── App.tsx, index.tsx, types.ts      point d'entrée et types de l'interface
+├── pages/                            15 pages (tableau de bord, paiements, page publique, reçu…)
+├── components/                       composants partagés (boutons, pagination, fenêtres)
+├── hooks/                            session, données du marchand, pagination
+├── services/                         client de l'API, calculs partagés
+├── server/
+│   ├── src/
+│   │   ├── config/                   configuration validée au démarrage
+│   │   ├── routes/                   points d'accès HTTP (auth, merchant, pay, webhooks, receipts…)
+│   │   ├── services/                 règles métier (paiements, cycle, relances, messages, audit)
+│   │   ├── payments/                 fournisseurs Wave et simulateur, signature
+│   │   ├── lib/                      calendrier, chiffrement, erreurs
+│   │   ├── middlewares/              authentification, gestion des erreurs
+│   │   └── jobs/                     planificateur BullMQ
+│   └── tests/                        tests unitaires et d'intégration
+├── prisma/                           schéma et migrations de la base
+├── tests/                            parcours de bout en bout, mesure de performance
+├── scripts/                          sauvegarde et restauration
+├── docs/                             exigences, plan de tests, UML, preuves datées
+├── Dockerfile, docker-compose.yml    conteneurisation
+└── .github/workflows/ci.yml          pipeline CI/CD
+```
+
+Le code TypeScript représente environ 9 000 lignes, interface et serveur compris (mesure du 16 novembre 2026).
+
+### 6.3 Composants développés et interactions
+
+Le **serveur** a été entièrement écrit pendant le projet : le prototype initial n'en avait pas. Ses principaux composants sont :
+
+- **Authentification** (`routes/auth.ts`, `services/auth.ts`) : inscription, connexion, renouvellement de session et déconnexion. Le renouvellement est renouvelé à chaque usage et la réutilisation d'un ancien jeton est détectée.
+- **Espace marchand** (`routes/merchant.ts`) : membres, plans, échéances, relances, encaissements, paramètres et historique. Une seule requête de « vue d'ensemble » fournit tout ce qu'affiche l'interface.
+- **Paiements** (`services/payments.ts`, `payments/`) : création des sessions, application des notifications, règlement des échéances, espèces et annulation. Wave et le simulateur respectent la même interface : passer de la démonstration au réel ne change pas le reste du code.
+- **Cycle de facturation** (`services/billing.ts`, `services/reminders.ts`, `jobs/queue.ts`) : exécuté chaque heure par BullMQ, avec trois essais en cas d'échec.
+- **Reçus** (`routes/receipts.ts`) : page publique de vérification et PDF avec QR code.
+- **Administration** (`routes/admin.ts`) : statistiques de la plateforme, suspension d'un marchand, exécution du cycle à une date simulée pour la démonstration.
+
+L'**interface** a été reprise du prototype puis branchée sur l'API. Les données fictives ont été supprimées. Un contexte React partagé recharge les données du marchand toutes les 15 secondes : un paiement apparaît chez le marchand sans qu'il recharge la page. Trois pages ont été créées :
+
+- le simulateur de paiement ;
+- la page de vérification des reçus ;
+- la fenêtre des versements, avec l'annulation d'un encaissement.
+
+### 6.4 Fonctionnalités réalisées
+
+Les captures ci-dessous ont été prises le 6 novembre 2026. Elles proviennent du parcours automatique exécuté contre l'image de production et des vérifications de l'interface. Toutes les données affichées sont fictives.
+
+Le **tableau de bord** présente les indicateurs calculés sur les données : encaissé du mois, montant à encaisser, échéances en retard, nombre de membres. Un bandeau signale les retards et permet de préparer toutes les relances en un clic.
+
+![Tableau de bord du marchand (capture du prototype, données fictives)](docs/preuves/2026-11-06/e2e-production/01-tableau-de-bord.png)
+
+À la création d'un plan, chaque membre inscrit reçoit un **lien de paiement personnel**. Le marchand peut le copier ou l'envoyer directement par WhatsApp avec un message prérempli.
+
+![Liens de paiement personnels générés à la création d'un plan (capture du prototype)](docs/preuves/2026-11-06/e2e-production/02-liens-de-paiement.png)
+
+La **page publique de paiement** s'ouvre sans compte. Elle affiche le motif, le montant et la date, et rien de plus : ni téléphone ni email. Elle a été conçue pour le téléphone : à 390 pixels de large, elle ne déborde pas. En mode démonstration, un bandeau le signale.
+
+![Page de paiement du membre sur téléphone, 390 px de large (capture du prototype)](docs/preuves/2026-11-06/paiement-mobile-390px.png)
+
+Après validation dans le **simulateur**, qui joue le rôle de l'application Wave, le membre revient sur une page de confirmation. De son côté, le marchand voit l'échéance passer à « Payé » dans la page **Paiements**. Cette page regroupe une ligne par échéance, avec son statut :
+
+- payé ;
+- à venir ;
+- en retard ;
+- partiel ;
+- impayé.
+
+![Gestion des paiements : une ligne par échéance (capture du prototype)](docs/preuves/2026-11-06/e2e-production/06-paiements.png)
+
+La page **Relances** regroupe les messages préparés par le cycle de facturation. Chaque message s'ouvre dans WhatsApp, prérempli avec le lien de paiement : le marchand n'a plus qu'à l'envoyer.
+
+![Relances préparées, prêtes à être envoyées par WhatsApp (capture du prototype)](docs/preuves/2026-11-06/e2e-production/07-relances.png)
+
+Pour le **paiement en espèces**, le marchand clique sur « Encaisser » et saisit le montant reçu. Un montant supérieur au reste à payer est refusé avec un message explicite. Chaque versement produit un **reçu PDF**. Son QR code ouvre la page de vérification, qui confirme que le reçu est authentique.
+
+![Reçu PDF avec QR code de vérification (capture du prototype, paiement simulé)](docs/preuves/2026-11-06/especes-recus-versements/5-recu-pdf.png)
+
+Un encaissement saisi par erreur peut être **annulé** depuis la fenêtre « Versements », avec un motif obligatoire. Le paiement n'est pas supprimé : il apparaît barré, avec la date, l'auteur et le motif. Son reçu affiche désormais « Reçu annulé ».
+
+![Annulation d'un encaissement en espèces, conservé et tracé (capture sur une copie de test)](docs/preuves/2026-11-06/annulation-encaissements/3-annule.png)
+
+Enfin, la **console d'administration** permet à l'exploitant de la plateforme de suivre les marchands et le volume des paiements. Elle permet aussi d'exécuter le cycle de facturation à une date simulée, pour la démonstration.
+
+![Console d'administration de la plateforme (capture du prototype)](docs/preuves/2026-11-06/e2e-production/08-console-admin.png)
+
+### 6.5 Extraits de code commentés
+
+**Vérification de la signature d'une notification de paiement.** Cette fonction protège le système contre les fausses notifications. Elle suit le schéma documenté par Wave : un HMAC-SHA256 calculé sur l'horodatage et le corps brut de la requête. Elle procède en trois temps :
+
+1. Elle rejette les notifications de plus de cinq minutes, pour empêcher le rejeu.
+2. Elle compare les signatures à temps constant (`timingSafeEqual`), pour qu'un attaquant ne puisse pas deviner la signature octet par octet en mesurant le temps de réponse.
+3. Elle accepte plusieurs signatures, pour couvrir un changement de secret.
+
+```
+export function verifySignature(secret, header, rawBody, now = new Date()) {
+  if (!header) return { ok: false, reason: 'missing' };
+  const parts = header.split(',').map((p) => p.trim().split('='));
+  const timestamp = parts.find(([k]) => k === 't')?.[1];
+  const signatures = parts.filter(([k, v]) => k === 'v1' && v).map(([, v]) => v);
+  if (!timestamp || !/^\d+$/.test(timestamp) || signatures.length === 0) return { ok: false, reason: 'malformed' };
+  // Rejette les notifications trop anciennes (rejeu)
+  const age = Math.abs(now.getTime() / 1000 - Number(timestamp));
+  if (age > MAX_AGE_SECONDS) return { ok: false, reason: 'expired' };
+  const expected = Buffer.from(computeSignature(secret, timestamp, rawBody), 'hex');
+  // Comparaison à temps constant ; plusieurs v1 possibles pendant un changement de secret
+  const match = signatures.some((sig) => {
+    const given = Buffer.from(sig, 'hex');
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  });
+  return match ? { ok: true } : { ok: false, reason: 'mismatch' };
+}
+```
+
+**Règle de suspension.** La fonction est volontairement courte et sans effet de bord : elle se teste unitairement. Elle traduit la règle RM-04. La première version suspendait un membre dès J+3, même si aucune relance n'était partie, par exemple quand le serveur avait été arrêté plusieurs jours (anomalie A-05). La condition sur la dernière relance corrige ce défaut.
+
+```
+export function shouldSuspend(dueAt, reminderStep, lastReminderAt, now) {
+  if (now.getTime() < dueAt.getTime() + SUSPEND_AFTER_HOURS * HOUR) return false;
+  if (reminderStep < REMINDER_STEPS.length || !lastReminderAt) return false;
+  return now.getTime() >= lastReminderAt.getTime() + GRACE_AFTER_LAST_REMINDER_HOURS * HOUR;
+}
+```
+
+**Calcul du calendrier.** La n-ième échéance est calculée depuis la date de référence (`anchor`), et non depuis l'échéance précédente. La fonction `addMonthsClamped` ramène un jour inexistant au dernier jour du mois. Un plan commencé le 31 janvier tombe ainsi le 28 ou le 29 février, puis de nouveau le 31 mars.
+
+```
+export function periodDate(anchor, cadence, n) {
+  switch (cadence.frequency) {
+    case 'one_time':  return n === 0 ? new Date(anchor) : null;
+    case 'daily':     return addDays(anchor, n);
+    case 'weekly':    return addDays(anchor, 7 * n);
+    case 'monthly':   return addMonthsClamped(anchor, n);
+    case 'quarterly': return addMonthsClamped(anchor, 3 * n);
+    case 'yearly':    return addMonthsClamped(anchor, 12 * n);
+    // fréquence personnalisée : n × intervalle en jours, semaines ou mois
+  }
+}
+```
+
+Le code complet est dans le dépôt. Le canevas demande de ne pas placer de code volumineux dans le corps du mémoire.
+
+### 6.6 Validation des entrées, erreurs, rôles et secrets
+
+- **Validation des entrées.** Toutes les données reçues par l'API sont validées par des schémas Zod, avec des messages en français : montants entiers et bornés, téléphones, motifs. Les requêtes à la base passent par Prisma, qui utilise des requêtes paramétrées.
+- **Gestion des erreurs.** Les erreurs métier ont un type dédié (`HttpError`) avec un code HTTP adapté : 400, 401, 403, 404 ou 409. Un intergiciel unique transforme toute erreur en réponse JSON lisible. Les erreurs inattendues sont journalisées avec la route concernée, sans détail interne renvoyé au client.
+- **Rôles et permissions.** Deux rôles existent : marchand et administrateur. Chaque requête d'un marchand est filtrée par l'identifiant de son entreprise, lu dans le jeton signé et jamais dans la requête. Les données d'un autre marchand sont donc invisibles (réponse 404). Le compte est relu à chaque requête : une session est révoquée dès que le compte disparaît ou que le marchand est suspendu (anomalie A-11).
+- **Protection des secrets.** Les secrets (signature des jetons, clé de chiffrement, secret du simulateur) sont dans le fichier `.env`, exclu de Git. La configuration est validée au démarrage : le serveur refuse de démarrer si un secret manque ou est trop court. Les clés Wave des marchands sont chiffrées en AES-256-GCM avant d'être enregistrées et ne sont jamais renvoyées à l'interface.
+
+### 6.7 Difficultés rencontrées et solutions
+
+Tableau: Difficultés rencontrées et solutions apportées
+| Difficulté | Solution |
+|---|---|
+| Impossible de débiter automatiquement un membre (API Wave) | Reconception du produit autour du lien permanent, des rappels et de la suspension |
+| Une session Wave expire en 30 minutes, mais le rappel part deux jours avant | Lien Fayeeku permanent ; la session Wave n'est créée qu'au moment du clic |
+| Pas de compte Wave pour tester | Simulateur qui envoie de vraies notifications signées au format Wave, par une vraie requête HTTP |
+| Un membre pouvait être suspendu sans avoir été prévenu (A-05) | Suspension conditionnée à la dernière relance plus 24 heures |
+| Deux versements simultanés pouvaient fausser le « déjà payé » | Verrou de la ligne de l'échéance pendant le règlement |
+| Les versements partiels n'apparaissaient pas dans les indicateurs (A-13) | Indicateurs calculés sur chaque versement, à sa date |
+| Une erreur de saisie en espèces ne pouvait pas être corrigée | Annulation avec motif, sans suppression, tracée dans l'historique |
+| Faux échecs des tests de l'interface : texte en majuscules par le style, espaces insécables dans les montants, attentes trop courtes | Corrections dans les scripts de test, jamais dans l'application pour faire passer un test |
+
+### 6.8 Origine du code : réalisations personnelles, composants tiers et IA
+
+Tableau: Origine des différentes parties du code
+| Partie | Origine |
+|---|---|
+| Interface visuelle (mise en page, styles, graphiques) | Prototype généré avec Google AI Studio (commit `19fc80e`), puis modifié |
+| Corrections, serveur, branchement de l'interface, tests, Docker, CI/CD, diagrammes, documentation technique | Réalisés avec l'assistance de Claude Code (commits marqués `Co-Authored-By: Claude`), sous la direction et la validation de l'étudiant |
+| Choix fonctionnels (fonctionnalités retenues, ordre de réalisation, corrections demandées) | Étudiant [[À COMPLÉTER : préciser vos contributions personnelles — décisions, vérifications, parties réécrites ou modifiées à la main]] |
+| Composants tiers | Bibliothèques libres listées dans `package.json` : React, Express, Prisma, BullMQ, Zod, PDFKit, qrcode, Helmet… |
+
+Le canevas demande que l'étudiant puisse expliquer le code et les choix. [[À COMPLÉTER : indiquer comment cette appropriation a été faite — relecture de chaque module, réécriture de certaines fonctions, tests ajoutés à la main…]]
+
+### 6.9 Historique des contributions
+
+Tableau: Historique des commits
+| Commit | Contenu |
+|---|---|
+| `19fc80e` | État initial du prototype généré avec Google AI Studio |
+| `6a50292` | Correction des défauts bloquants de la démonstration |
+| `551770b` | Serveur : API, base de données, paiements et relances |
+| `031b907` | Branchement de l'interface sur l'API ; retrait des contenus inventés |
+| `0883ed9` | Tests automatisés, image Docker, pipeline CI/CD, UML, sauvegardes |
+| `b3fbb05` | Documentation et dernières vérifications |
+| `945f8dd` | Numéro réel facultatif dans les données de démo pour tester les relances |
+| `829bcb1` | Révocation de session si le compte disparaît ou si le marchand est suspendu |
+| `8697127` | Pagination des listes |
+| `ede7f28` | Paiement en espèces, reçus vérifiables, paiement en plusieurs fois |
+| `0136663` | Documentation des exigences EF-14 à EF-16 |
+| `df72938` | Versements comptés à leur date ; annulation d'un encaissement en espèces |
+| `1447bf6` | Documentation de l'exigence EF-17 |
+
+### 6.10 Fonctionnalités réalisées et limites connues
+
+Tableau: Fonctionnalités réalisées et limites connues
+| Réalisé | Limites |
+|---|---|
+| Comptes, rôles, sessions | Un seul utilisateur par marchand |
+| Membres, import CSV | Import CSV simple (virgule, sans guillemets) |
+| Plans, échéances, liens permanents | Pas de remise ni de calcul au prorata |
+| Paiement Wave (code) et simulateur | **Wave réel non testé** ; Orange Money seulement simulé ; pas de remboursement depuis l'interface |
+| Relances préparées, envoi d'un clic | Pas d'envoi entièrement automatique (API WhatsApp Business : perspective) |
+| Suspension et réactivation | — |
+| Espèces, reçus vérifiables, paiement en plusieurs fois, annulation | Annulation limitée aux espèces ; une inscription réactivée par des espèces ensuite annulées n'est suspendue de nouveau qu'au cycle suivant |
+| Tableau de bord, rapports, historique, console d'administration | Indicateurs recalculés à chaque affichage (à optimiser si le volume augmente) |
+| Tests, Docker, CI/CD, sauvegardes | Pipeline écrit mais pas encore exécuté ; application pas encore en ligne |
+
+## Chapitre 7 — Tests et validation du système
+
+### 7.1 Démarche et environnement
+
+Le plan de tests est construit à partir des exigences du chapitre 2 : chaque exigence est vérifiée par au moins un cas de test. Tous les résultats présentés ont été **réellement exécutés** le 6 novembre 2026. Les preuves sont conservées dans le dépôt (`docs/preuves/2026-11-06/`). Les tests non exécutés sont signalés comme tels.
+
+Tableau: Environnement de test
+| Élément | Valeur |
+|---|---|
+| Poste | MacBook (Apple Silicon), macOS ; Node.js 24.13 (développement) et 22 (image Docker) |
+| Base de données | PostgreSQL 16 ; base dédiée `fayeeku_test` pour les tests automatisés, avec un garde-fou qui refuse toute base dont le nom ne finit pas par `_test` |
+| Navigateur | Google Chrome sans interface, piloté par le protocole DevTools |
+| Données | Jeu de démonstration fictif : 2 marchands, 8 membres, 2 plans, 20 échéances payées, retards et une suspension |
+| Paiements | Mode simulation : le simulateur envoie des notifications signées au format Wave, par une vraie requête HTTP |
+
+### 7.2 Niveaux de test
+
+Tableau: Niveaux de test et résultats
+| Niveau | Outil | Commande | Résultat |
+|---|---|---|---|
+| Vérification des types | TypeScript 5.8 | `npm run lint` | 0 erreur |
+| Unitaires (règles métier, sécurité) | Vitest 5 | `npm test` | **25/25** |
+| Intégration (API et vraie base PostgreSQL) | Vitest + Supertest | `npm test` | **26/26** |
+| Bout en bout (interface complète) | Chrome sans interface | `tests/e2e/parcours.mjs` | **21/21**, contre le serveur de développement **et** contre l'image Docker de production |
+| Performance | `tests/perf/latence.mjs` | voir 7.4 | mesuré |
+| Restauration | `scripts/backup.sh` et `scripts/restore.sh` | voir 7.5 | réussie |
+| Ergonomie mobile | `tests/e2e/capture-mobile.mjs` | 390 × 844 px | pas de débordement |
+
+### 7.3 Cas de test
+
+Le plan complet compte 53 cas de test (T-01 à T-53). Pour chacun, il indique :
+
+- l'exigence vérifiée ;
+- les préconditions et les étapes ;
+- le résultat attendu et le résultat observé ;
+- le statut et la preuve.
+
+Il figure en annexe E. Le tableau ci-dessous en présente une sélection représentative, centrée sur les exigences les plus critiques.
+
+Tableau: Sélection de cas de test
+| Id | Exigence | Étapes | Résultat attendu | Résultat observé | Statut |
+|---|---|---|---|---|---|
+| T-02 | EF-01, ENF-SEC-01 | Renouveler la session, puis réutiliser l'ancien jeton | Rotation ; réutilisation → toutes les sessions coupées | 200, puis 401 sur l'ancien et le nouveau jeton | Réussi |
+| T-06 | ENF-SEC-02 | Le marchand B lit, modifie ou inscrit un membre du marchand A | Rien de visible : 404 ou 400 | Conforme | Réussi |
+| T-11 | EF-03 | Calcul des dates : fin de mois, année bissextile, trimestriel, annuel, personnalisé, unique, date de fin | Dates exactes | 6 cas conformes | Réussi |
+| T-13 | EF-05 | Choisir Wave, payer, valider dans le simulateur | Redirection, retour, « Terminé » | Conforme | Réussi |
+| T-16 | ENF-SEC-03 | Notification avec mauvais secret, montant faux, autre fournisseur, puis rejouée | 401 ; refusée ; refusée ; appliquée une seule fois | Conforme | Réussi |
+| T-21 | EF-08 | Cycles à J+1 h, J+49 h, J+60 h, J+74 h, puis paiement | Relances ; pas de suspension avant 24 h ; suspension ; réactivation | Conforme | Réussi |
+| T-23 | EF-08 | Cycle exécuté deux fois de suite | Rien de créé en double | 0 échéance et 0 relance la deuxième fois | Réussi |
+| T-32 | ENF-PERF-01 | 200 requêtes par point d'accès, dont la moitié par lots de 10 | p95 < 200 ms | p95 maximal : 122 ms | Réussi |
+| T-33 | ENF-DISPO-01 | Sauvegarde, puis restauration dans une autre base | Données identiques | Décomptes identiques, 0,77 s | Réussi |
+| T-41 | EF-14 | Encaisser 10 001, puis 4 000, 6 000 et 1 FCFA sur une échéance de 10 000 FCFA | Refus ; partiel ; soldée ; refus | Conforme | Réussi |
+| T-44 | EF-15 | Lire le reçu public, télécharger le PDF, tester un faux jeton | Reçu sans téléphone, mention « simulé » ; PDF valide ; faux jeton refusé | Conforme | Réussi |
+| T-46 | EF-16 | Payer 500, 30 000, puis 10 000 et le reste sur une échéance de 25 000 FCFA | Refus, refus, puis partiel et soldé | Conforme | Réussi |
+| T-50 | EF-17 | Annuler sans motif, avec motif, une seconde fois ; encaisser de nouveau | Refus ; échéance à payer et reçu « annulé » ; refus ; accepté | Conforme | Réussi |
+| T-37 | EF-05 | Paiement réel par Wave | Session Wave et notification réelle | — | **Non exécuté** |
+
+### 7.4 Mesure de performance
+
+Tableau: Temps de réponse mesurés sur l'image de production
+| Point d'accès | Médiane (séquentiel / 10 simultanées) | p95 (séquentiel / 10 simultanées) |
+|---|---|---|
+| Contrôle de santé `/api/health` | 0,7 / 2,5 ms | 1,1 / 4,0 ms |
+| Page publique de paiement | 1,9 / 20,5 ms | 2,3 / 25,0 ms |
+| Tableau de bord du marchand | 6,8 / 80,7 ms | 9,4 / 122,2 ms |
+
+**Conditions et limites de la mesure.**
+
+- Le client et le serveur étaient sur la même machine : aucune latence réseau réelle n'est incluse.
+- Les données étaient celles du jeu de démonstration (9 membres, 29 échéances).
+- Le tableau de bord recalcule le taux de recouvrement plan par plan, avec une requête par plan. C'est le premier point à optimiser si le nombre de plans augmente.
+- Une charge à grande échelle n'a pas été testée (T-40). Ces mesures ne démontrent donc pas la tenue en charge d'une plateforme en production.
+
+### 7.5 Test de restauration
+
+La base de démonstration a été sauvegardée avec `pg_dump`, puis restaurée dans une base séparée. Les décomptes sont identiques avant et après : 2 marchands, 9 membres, 29 échéances, 21 transactions et 9 entrées d'audit. La restauration a pris 0,77 seconde.
+
+### 7.6 Anomalies et corrections
+
+Tableau: Registre des anomalies
+| N° | Anomalie | Découverte par | Correction |
+|---|---|---|---|
+| A-01 | Le bouton de création de plan appelait une fonction inexistante : l'application plantait | Lecture du code (prototype initial) | Commit `6a50292` |
+| A-02 | Trois membres de démonstration partageaient le même identifiant | Lecture du code | Commit `6a50292` |
+| A-03 | Création de lien impossible avec une apostrophe typographique ou un emoji dans le titre | Revue du code | Commit `6a50292` |
+| A-04 | Les paiements enregistrés n'apparaissaient jamais dans le tableau de bord | Lecture du code | Commit `6a50292`, puis remplacement par l'API |
+| A-05 | Une échéance créée en retard était suspendue sans qu'aucune relance ne soit partie | Test de l'API | Règle de suspension : dernière relance plus 24 h |
+| A-06 | La reprise d'un plan en pause aurait facturé les périodes de la pause | Revue du code | Saut des périodes écoulées, test T-22 |
+| A-07 | La limitation de connexion comptait aussi les connexions réussies | Parcours de bout en bout | Seuls les échecs sont comptés, test T-30 |
+| A-08 | Une apostrophe non échappée empêchait la construction de la page d'accueil | Parcours de bout en bout | Correction ; construction ajoutée aux vérifications |
+| A-09 | Avatar généré par un service tiers, à qui le nom de l'utilisateur était envoyé | Revue visuelle | Initiale affichée localement |
+| A-10 | Dépendances vulnérables (4 critiques) | Audit des dépendances | Mises à jour ; risque restant documenté |
+| A-11 | Après une réinitialisation des données, une session ouverte provoquait une erreur serveur | Utilisation réelle | Compte relu à chaque requête, session révoquée |
+| A-12 | Le test du blocage des connexions faisait échouer les tests suivants | Ajout de tests | Test du limiteur placé en dernier (défaut du test) |
+| A-13 | Un versement partiel n'apparaissait dans les indicateurs qu'une fois l'échéance soldée | Analyse des limites | Calcul sur chaque versement, test T-52 |
+
+Chaque correction a été suivie d'une nouvelle exécution de l'ensemble des tests.
+
+### 7.7 Bilan de conformité
+
+- **53 cas de test** définis : **49 exécutés et réussis**, aucun en échec, **4 non exécutés** (T-37 à T-40).
+- Toutes les exigences de priorité M sont couvertes par au moins un test réussi, **sauf le paiement Wave réel**. Son code suit la documentation officielle, mais il n'a pas pu être validé sans compte marchand.
+- Les cas non exécutés ne sont jamais présentés comme réussis :
+  - T-37 : paiement Wave réel, faute de compte ;
+  - T-38 : analyse IA, faute de clé configurée ;
+  - T-39 : audit d'accessibilité ;
+  - T-40 : charge à grande échelle.
+
+**Limites de la validation.**
+
+- Les tests ont tous été exécutés sur un poste local, avec des données fictives.
+- La sécurité a été vérifiée exigence par exigence, mais aucun audit de sécurité indépendant ni test d'intrusion n'a été mené.
+- Aucun test n'a été conduit avec de vrais utilisateurs. [[À COMPLÉTER : si un test d'utilisation a été mené avec un marchand ou un membre, le décrire ici — participants, tâches, observations.]]
+
+## Chapitre 8 — Déploiement CI/CD et cloud
+
+Ce chapitre distingue, comme le demande le canevas, trois niveaux :
+
+- ce qui a été **réellement exécuté** ;
+- ce qui est **écrit mais pas encore exécuté** ;
+- l'**architecture cible**.
+
+Tableau: Opérations réellement exécutées
+| Opération | Résultat | Preuve |
+|---|---|---|
+| Construction de l'image Docker de production | Réussie (image de 1,43 Go) | Commande reproductible |
+| Démarrage du conteneur de production avec PostgreSQL et Redis | Migrations appliquées, contrôle de santé « healthy », en-têtes de sécurité présents | Journaux du conteneur |
+| Parcours de bout en bout contre l'image de production | 21/21 | `docs/preuves/2026-11-06/e2e-production/` |
+| Mesure des temps de réponse sur l'image de production | p95 ≤ 122 ms | `performance.txt` |
+| Sauvegarde et restauration | Données identiques | `restauration.txt` |
+
+**Toutes ces opérations ont été exécutées sur le poste de développement, pas sur un serveur public.** Le pipeline GitHub Actions est écrit et relu, mais il n'a pas encore été exécuté : le dépôt n'est pas encore publié. La publication de l'image et le déploiement sur un serveur public en HTTPS restent à réaliser. [[À METTRE À JOUR après publication : capture de l'exécution du pipeline, identifiant de l'exécution, version déployée.]]
+
+### 8.1 Architecture et infrastructure cloud
+
+**Modèle retenu : un serveur virtuel (VPS) avec Docker Compose.**
+
+Tableau: Comparaison des modèles d'hébergement
+| Option | Avantages | Inconvénients | Verdict |
+|---|---|---|---|
+| Serveur virtuel + Docker Compose | Coût faible et prévisible, contrôle total, identique au poste de développement | Mises à jour du système à la charge de l'équipe | **Retenu** pour un lancement |
+| Plateforme managée (PaaS) | Moins d'administration | Coût plus élevé ; PostgreSQL et Redis souvent facturés à part | Envisageable plus tard |
+| Kubernetes | Montée en charge, haute disponibilité | Complexité disproportionnée pour un prototype | Écarté |
+| Fonctions à la demande | Paiement à l'usage | Inadapté aux tâches planifiées et aux connexions persistantes à la base | Écarté |
+
+[[À COMPLÉTER : fournisseur retenu, région choisie, coût estimé (chapitre 5), mise en place d'une alerte budgétaire si le fournisseur le permet.]]
+
+Sur le serveur, quatre éléments tournent :
+
+- un serveur mandataire HTTPS (*reverse proxy*), avec un certificat Let's Encrypt ;
+- le conteneur de l'application, qui sert l'API et l'interface ;
+- PostgreSQL et Redis, avec des volumes persistants ;
+- une sauvegarde quotidienne.
+
+![Diagramme de déploiement de l'architecture cible (réalisation personnelle)](docs/uml/export/08-deploiement.png)
+
+Tableau: Environnements
+| Environnement | Emplacement | Données | Paiements |
+|---|---|---|---|
+| Développement | Poste local | Démonstration fictive | Simulateur |
+| Préproduction | Même serveur (autre dossier et autres ports) ou second petit serveur | Démonstration fictive | Simulateur |
+| Production | Serveur virtuel, domaine en HTTPS | Réelles | Wave réel ; date simulée désactivée |
+
+**Réseau et accès.** Seuls trois ports sont ouverts :
+
+- 80 et 443, pour le serveur mandataire HTTPS ;
+- 22, pour SSH, par clé uniquement et sans mot de passe.
+
+PostgreSQL, Redis et l'API n'écoutent que sur l'adresse locale du serveur ; c'est déjà le cas dans `docker-compose.yml`. Le domaine pointe vers le serveur par un enregistrement DNS. Le certificat HTTPS est obtenu et renouvelé automatiquement. **Provisionnement :** le serveur est préparé à la main selon le guide d'installation ; l'infrastructure n'est pas décrite par du code, ce qui est une perspective.
+
+### 8.2 Intégration et livraison continues
+
+Trois modes sont à distinguer :
+
+- **L'intégration continue** vérifie automatiquement chaque modification : construction et tests.
+- **La livraison continue** produit à chaque modification une version prête à déployer, mais la mise en production reste soumise à une validation.
+- **Le déploiement continu** met en production automatiquement, sans validation humaine.
+
+**Mode retenu : intégration continue et livraison continue avec validation humaine.** Le déploiement continu n'a pas été retenu : pour un service qui touche à de l'argent, une mise en production mérite une approbation explicite.
+
+Tableau: Étapes du pipeline CI/CD
+| Étape | Déclencheur | Contenu | Bloquant si |
+|---|---|---|---|
+| `qualite` | Tout envoi sur `main` ou `develop`, toute proposition de modification | Installation, types, tests unitaires et d'intégration sur PostgreSQL, construction, audit des dépendances | Erreur de type, test en échec, construction impossible, faille critique |
+| `e2e` | Après `qualite` | Application démarrée, données de démonstration, parcours complet dans Chrome ; captures conservées | Une vérification échoue |
+| `image` | Après `e2e` | Construction de l'image ; publication sur le registre GHCR, étiquetée avec l'identifiant du commit (branche `main`) | Construction impossible |
+| `deploiement` | Après `image`, branche `main` | Approbation dans l'environnement GitHub « production », puis connexion SSH : mise à jour vers l'image du commit et contrôle de santé | Contrôle de santé en échec |
+
+**Traçabilité.** L'image porte l'identifiant du commit. Le même artefact est promu entre les environnements sans être reconstruit : la version déployée correspond exactement au code testé.
+
+**Secrets.** Les secrets du déploiement (adresse du serveur, clé SSH) sont stockés dans les secrets GitHub ; ceux de l'application, dans le fichier `.env` du serveur. Aucun secret n'est dans le dépôt ni dans les journaux. L'étape `e2e` génère ses propres secrets jetables. La configuration du pipeline, sans secret, figure en annexe H.
+
+### 8.3 Mise en production et exploitation
+
+**Procédure de déploiement.**
+
+1. Sur le serveur, le dossier `/opt/fayeeku` contient `docker-compose.yml` et un `.env` de production : secrets générés, mode production, paiements réels, date simulée désactivée, adresse publique.
+2. Faire une sauvegarde avant toute mise à jour (`scripts/backup.sh`).
+3. Mettre à jour vers l'image du commit à déployer. Les migrations s'appliquent au démarrage.
+4. Vérifier :
+   - le contrôle de santé (`/api/health`) ;
+   - la connexion avec un compte de test ;
+   - l'ouverture d'une page de paiement.
+
+**Retour arrière.**
+
+- Si la version ne contient pas de migration, il suffit de relancer l'image précédente.
+- Les migrations Prisma ne s'annulent pas automatiquement. La règle retenue est donc de n'écrire que des migrations **additives** : on ajoute des colonnes et des tables, on n'en supprime pas dans la même version. La version précédente reste ainsi compatible avec la base. Les deux migrations ajoutées pendant le projet respectent cette règle.
+- En dernier recours, on restaure la sauvegarde de l'étape 2, avec la perte des écritures intervenues depuis.
+
+Tableau: Supervision prévue
+| Quoi | Comment |
+|---|---|
+| Disponibilité | Contrôle de santé Docker ; sonde externe sur `/api/health` |
+| Erreurs | Journaux du conteneur ; erreurs serveur journalisées avec la route concernée |
+| Cycle de facturation | Trace à chaque exécution horaire ; entrée dans le journal d'audit |
+| Tentatives de fraude | Notifications de paiement refusées tracées dans le journal d'audit |
+| Sauvegardes | Tâche quotidienne ; test de restauration mensuel |
+
+**Responsabilités et limites de disponibilité.** Avec un seul serveur, une panne de la machine rend le service indisponible jusqu'à sa remise en route ou sa reconstruction à partir de la dernière sauvegarde. Cette limite est acceptable pour un lancement. Elle devra être levée quand le volume le justifiera, par exemple avec une base de données managée et un second serveur. [[À COMPLÉTER : responsable de l'exploitation et délai de rétablissement visé.]]
+
+### 8.4 Éléments fournis pour le déploiement
+
+Tableau: Éléments attendus pour le déploiement et état
+| Élément demandé par le canevas | État |
+|---|---|
+| Schéma cloud | Fourni (diagramme de déploiement) |
+| Guide de déploiement | Fourni (section 8.3 et annexe F) |
+| Configuration du pipeline sans secret | Fournie (annexe H) |
+| Preuve d'une exécution du pipeline avec son statut | **Non disponible** : pipeline pas encore exécuté [[à ajouter après publication du dépôt]] |
+| Identifiant de la version déployée | **Non disponible** : pas encore déployé |
+| Tests après déploiement | Exécutés contre l'image de production **en local** (21/21) |
+| Procédure de retour arrière | Fournie (section 8.3) |
+| Chiffrage du cloud | Chapitre 5 [[prix à compléter]] |
+
+### 8.5 Pipeline agentique
+
+#### 8.5.1 Rôle et statut
+
+Le pipeline agentique utilisé dans ce projet sert à l'**assistance au développement**. À partir d'une demande cadrée de l'étudiant, un agent d'IA travaille en cinq temps :
+
+1. il lit le code ;
+2. il propose et applique des modifications ;
+3. il exécute les contrôles automatiques ;
+4. il remet un résultat à l'étudiant ;
+5. l'étudiant valide ou demande une correction.
+
+Ce pipeline est distinct du pipeline CI/CD. Le pipeline CI/CD construit, teste et livre les versions. L'agent, lui, propose des modifications, qui restent soumises aux mêmes contrôles.
+
+**Statut :**
+
+- **opérationnel** pour l'assistance au développement : il a été réellement utilisé pour ce projet ;
+- **seulement conçu** pour une revue automatique dans la CI (section 8.5.5).
+
+#### 8.5.2 Objectif et architecture
+
+Tableau: Caractéristiques du pipeline agentique
+| Élément | Contenu |
+|---|---|
+| Cas d'usage | Analyse du prototype, développement, tests, documentation technique |
+| Entrées | Demande de l'étudiant en langage naturel ; code du dépôt ; documentation publique consultée (documentation Wave) |
+| Sorties | Modifications enregistrées dans Git (commits marqués), documentation, rapports de tests |
+| Critères de réussite | Types sans erreur, tests et parcours complet réussis, validation par l'étudiant |
+| Agent et modèle | Un agent unique : Claude Code, avec le modèle Claude Opus 5.5 (Anthropic), exécuté dans le terminal du poste |
+| Outils accessibles | Lecture et écriture de fichiers dans le dossier du projet ; terminal (npm, Docker, Git, client PostgreSQL) ; recherche web ; Chrome sans interface |
+| Mémoire entre les étapes | Contexte de la conversation et notes de travail locales ; l'historique Git fait foi |
+
+**Un seul agent suffit.** Les tâches sont séquentielles et partagent le même contexte. Le recours à plusieurs agents n'aurait rien apporté de justifiable ici.
+
+Le flux suit les étapes proposées par le canevas :
+
+1. Demande cadrée par l'étudiant.
+2. Plan de travail établi par l'agent.
+3. Exécution des tâches autorisées.
+4. Contrôles automatiques : types, tests, parcours complet.
+5. Revue humaine par l'étudiant.
+6. Enregistrement dans Git.
+
+En cas d'échec d'un contrôle, l'agent corrige et relance la vérification avant de remettre son résultat. Le travail s'arrête quand tous les contrôles passent, ou quand une décision revient à l'étudiant. [[À COMPLÉTER : ajouter un schéma du flux (figure) si l'encadreur le demande.]]
+
+#### 8.5.3 Mise en œuvre et contrôle des actions
+
+- **Données :** uniquement des données fictives. Les secrets sont générés localement dans `.env` ; ils ne sont jamais affichés dans la conversation ni versionnés.
+- **Isolation :** les tests tournent sur une base dédiée, protégée par un garde-fou. Une vérification de l'interface a même été faite sur une copie séparée de l'application, pour ne pas modifier les données de démonstration de l'étudiant.
+- **Actions sensibles :** l'agent n'a ni publié le dépôt, ni déployé, ni supprimé de données réelles. Une sauvegarde complète du projet a été faite avant la première modification. Les commandes de l'agent pouvaient être soumises à l'approbation de l'étudiant.
+- **Contenus récupérés :** les documents et pages web consultés sont traités comme des données à analyser, jamais comme des instructions.
+- **Traçabilité :** chaque étape correspond à un commit séparé et marqué. Le journal d'usage de l'IA (annexe B) résume chaque usage.
+- **Proposition et décision :** la proposition de l'agent est distincte de la décision de livraison. L'étudiant a choisi les fonctionnalités à réaliser parmi celles proposées, et la mise en production passera par l'approbation humaine prévue dans le pipeline CI/CD.
+
+#### 8.5.4 Évaluation
+
+Tableau: Évaluation du pipeline agentique
+| Mesure | Valeur observée |
+|---|---|
+| Défauts détectés par les contrôles automatiques avant validation | 13 (registre A-01 à A-13) |
+| Faux échecs dus aux scripts de test eux-mêmes | Une dizaine, tous corrigés dans le script et non dans l'application |
+| Erreurs de l'agent rattrapées par les contrôles | Apostrophe non échappée qui empêchait la construction (A-08) ; tests mal écrits ; capture mobile faussée par la largeur minimale de Chrome ; sélecteurs de test sensibles aux majuscules |
+| Interventions humaines | Choix du périmètre, des fonctionnalités et des corrections ; validation des résultats ; décision de ne pas modifier les données de l'étudiant |
+| Durée et coût | [[À COMPLÉTER : durée d'utilisation et coût de l'abonnement]] |
+| Variabilité des réponses | Non mesurée : les cas essentiels n'ont pas été répétés |
+| Tentatives de détournement des instructions | Non testées de façon systématique |
+
+**Comparaison avec une exécution sans agent.** Non mesurée de façon rigoureuse. [[À COMPLÉTER si souhaité : refaire seul une petite fonctionnalité et comparer le temps passé et les défauts rencontrés.]]
+
+#### 8.5.5 Extension conçue, non réalisée : revue automatique dans la CI
+
+Une étape supplémentaire du pipeline CI/CD ferait relire chaque proposition de modification par un agent :
+
+1. **Déclencheur :** l'ouverture d'une proposition de modification.
+2. **Entrées :** les seuls fichiers modifiés.
+3. **Sortie :** un commentaire de revue (risques de sécurité, tests manquants), **sans droit d'écriture sur le code**.
+4. **Contrôles :**
+   - jeton aux permissions minimales ;
+   - délai maximal de dix minutes ;
+   - plafond de coût par exécution ;
+   - repli manuel si l'agent est indisponible.
+5. **Décision :** la fusion reste soumise aux contrôles CI et à l'approbation humaine ; l'avis de l'agent est seulement consultatif.

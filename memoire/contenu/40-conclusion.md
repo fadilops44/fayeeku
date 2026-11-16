@@ -1,0 +1,54 @@
+# Conclusion générale
+
+**Réponse à la question centrale.** Ce travail cherchait comment permettre à une petite structure sénégalaise de suivre et d'encaisser de façon fiable des paiements récurrents par paiement mobile, alors que les opérateurs n'offrent pas de prélèvement automatique. La réponse proposée consiste à automatiser tout ce qui entoure le paiement, et non le paiement lui-même :
+
+- un calendrier d'échéances calculé sans dérive ;
+- un lien de paiement personnel et permanent par membre ;
+- des rappels préparés au bon moment ;
+- une règle d'impayé prévisible, qui ne suspend jamais un membre qui n'a pas été prévenu ;
+- un suivi unique des paiements mobiles et des espèces, avec des reçus vérifiables.
+
+Le membre garde la validation de chaque paiement et l'argent va directement au marchand. Les tests montrent que cette réponse fonctionne de bout en bout, **en mode démonstration**.
+
+Tableau: Bilan des objectifs spécifiques
+| Objectif | Résultat | Statut |
+|---|---|---|
+| OS-1 Membres, plans et échéances automatiques | Échéances exactes, y compris en fin de mois ; aucune en double (T-11, T-23) | Atteint |
+| OS-2 Lien de paiement et enregistrement sûr | Paiement de bout en bout réussi avec le simulateur ; notifications signées, appliquées une seule fois (T-13, T-16) | Atteint en démonstration ; **paiement Wave réel non testé** |
+| OS-3 Rappels et gestion des impayés | Rappels préparés une seule fois ; suspension après relance ; réactivation (T-18, T-21) | Atteint |
+| OS-4 Situations du terrain | Espèces, reçus vérifiables, versements partiels, annulation tracée (T-41 à T-53) | Atteint [[à confirmer par le recueil des besoins]] |
+| OS-5 Sécurité, tests, déploiement | Exigences de sécurité vérifiées ; p95 de 122 ms ; restauration réussie ; image de production fonctionnelle en local | Partiellement atteint : pipeline CI/CD non exécuté, pas de mise en ligne |
+
+**Écarts.** Trois écarts séparent le résultat obtenu du résultat attendu :
+
+- le paiement Wave réel n'a pas été testé, faute de compte marchand ;
+- Orange Money est simulé, faute de documentation officielle accessible ;
+- l'application n'est pas encore déployée sur un serveur public.
+
+Ces écarts tiennent à des dépendances externes et au délai. Ils ne remettent pas en cause la conception : le code Wave suit la documentation officielle, et l'interface commune des fournisseurs permet d'ajouter Orange Money sans modifier le reste du système.
+
+**Limites.**
+
+- Les besoins n'ont été validés que par [[À COMPLÉTER : nombre et type de structures interrogées]].
+- La performance a été mesurée sur un petit volume de données.
+- Aucun audit de sécurité indépendant n'a été mené.
+- Une grande partie du code a été produite avec l'assistance d'un agent d'IA. Cela a permis d'aller beaucoup plus loin dans le délai imparti, mais impose un effort important d'appropriation, que la soutenance devra démontrer.
+
+**Perspectives.** Les perspectives sont classées par priorité.
+
+1. **Mise en ligne** sur un serveur public en HTTPS et première exécution du pipeline CI/CD. C'est indispensable pour que les liens de paiement et les QR codes fonctionnent depuis un téléphone.
+2. **Paiement Wave réel**, avec un compte Wave Business, puis intégration d'Orange Money dès qu'une documentation officielle est accessible.
+3. **Envoi automatique des rappels** par l'API WhatsApp Business, qui est payante et soumise à validation, avec un SMS de secours pour les membres sans WhatsApp.
+4. **Fonctions demandées par le terrain :**
+   - import des membres depuis un fichier Excel ;
+   - espace membre regroupant ses échéances et ses reçus ;
+   - compte caissier aux droits limités ;
+   - remises, bourses et frais de retard ;
+   - export comptable mensuel.
+5. **Conformité et viabilité :**
+   - déclaration auprès de la Commission de protection des données personnelles ;
+   - conditions d'utilisation ;
+   - vérification réglementaire auprès des autorités compétentes ;
+   - choix d'un modèle de facturation compatible avec l'absence de détention de fonds.
+
+**Acquis.** [[À RÉDIGER PAR L'ÉTUDIANT, avec ses propres mots : acquis techniques (par exemple sécurisation d'une notification de paiement, transactions et verrous en base de données, tests automatisés, conteneurs, CI/CD) et méthodologiques (spécification d'exigences mesurables, traçabilité entre exigences et tests, usage contrôlé d'un agent d'IA, distinction entre réalisé et simulé). Ne citer que des acquis réels, que vous pouvez illustrer à l'oral.]]

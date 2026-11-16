@@ -50,6 +50,7 @@
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.2.1",
+    "docx": "^9.15.4",
     "supertest": "^7.3.1",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
