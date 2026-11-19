@@ -10,7 +10,7 @@ Cette première partie situe le projet. Le chapitre 1 présente l'environnement 
 
 Fayeeku est un projet de fin de formation mené **individuellement** dans le cadre de la Licence en Génie logiciel de l'École Supérieure Professionnelle (ESP) 221. Il n'est rattaché à aucune entreprise ni à aucun stage. C'est un produit conçu pour être proposé en ligne (SaaS) à toute structure des secteurs visés : écoles et centres de formation, salles de sport, associations.
 
-Le projet est né d'une idée de produit : un service sénégalais d'encaissement récurrent par Wave et Orange Money, destiné aux structures qui encaissent des frais ou des cotisations de façon régulière. Une première version de l'interface a été produite avec Google AI Studio, un outil de génération de code par IA. Cette version servait de maquette ; le présent travail en fait un produit fonctionnel.
+Le projet est né d'un cas concret, présenté en introduction : un proche qui vend des abonnements de télévision par internet (IPTV) à de nombreux clients avait du mal à les relancer à temps et à suivre leurs paiements. L'idée a ensuite été élargie à un service sénégalais d'encaissement récurrent par Wave et Orange Money, destiné à toutes les structures qui encaissent des frais ou des cotisations de façon régulière. Une première version de l'interface a été produite avec Google AI Studio, un outil de génération de code par IA. Cette version servait de maquette ; le présent travail en fait un produit fonctionnel.
 
 #### 1.1.2 Acteurs et bénéficiaires
 
@@ -128,6 +128,8 @@ Tableau: Constat sur le prototype initial
 Un guide d'entretien proposé figure en annexe I : il est à adapter avant usage.
 
 Les sources utilisées en complément du recueil auprès des utilisateurs sont :
+
+- l'**observation informelle à l'origine du projet** : les difficultés de relance et de suivi d'un vendeur d'abonnements IPTV de l'entourage de l'auteur. Ce cas unique a fait naître l'idée, mais il ne suffit pas à valider les besoins des autres secteurs : c'est le rôle du recueil décrit ci-dessus ;
 
 - l'**analyse documentaire** de l'API Wave Checkout (documentation officielle) ;
 - l'**analyse critique du prototype initial** (section 1.2.5) ;

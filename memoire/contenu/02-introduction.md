@@ -2,6 +2,13 @@
 
 **Contexte.** Au Sénégal, le paiement mobile fait partie du quotidien. Des services comme Wave et Orange Money permettent d'envoyer et de recevoir de l'argent depuis un téléphone, sans compte bancaire. [[SOURCE À AJOUTER : un chiffre récent et vérifié sur l'usage du paiement mobile au Sénégal — rapport de la BCEAO, de l'ARTP ou d'un opérateur — avec la date de consultation.]] Dans le même temps, de nombreuses structures vivent de paiements **récurrents** : frais de scolarité mensuels d'une école privée, frais de formation, abonnements d'une salle de sport, cotisations d'une association. Pour ces structures, le paiement mobile est devenu un moyen d'encaissement parmi d'autres, avec les espèces au guichet.
 
+**Origine du projet.** L'idée de Fayeeku est née d'une situation observée de près. Un proche de l'auteur vend des abonnements de télévision par internet (IPTV) et compte de nombreux clients, qui paient chaque mois. Pour lui, deux tâches prenaient un temps croissant :
+
+- relancer chaque client avant ou après la fin de son abonnement ;
+- garder une trace fiable de qui avait payé, quand et par quel moyen.
+
+Cette difficulté n'est pas propre à ce secteur. Toute structure qui encaisse des paiements récurrents auprès de nombreux clients la rencontre. D'où l'idée d'une solution commune à plusieurs secteurs.
+
 **Problème observé.** Encaisser un paiement isolé est simple. Encaisser chaque mois les paiements de dizaines ou de centaines de membres l'est beaucoup moins. Il faut savoir qui doit payer quoi et quand, rappeler les retardataires sans en oublier, distinguer ceux qui ont payé par Wave de ceux qui ont payé en espèces, et décider quoi faire des impayés. Ce suivi repose souvent sur des cahiers, des fichiers Excel et des messages WhatsApp envoyés un par un. [[À CONFIRMER PAR LE RECUEIL DES BESOINS : ce constat doit être étayé par les entretiens ou questionnaires réellement menés (chapitre 2).]]
 
 Une contrainte technique rend le problème plus difficile qu'il n'y paraît. Dans le monde de la carte bancaire, l'abonnement se règle par **prélèvement automatique** : le client autorise une fois, puis il est débité à chaque échéance. L'étude de la documentation officielle de l'API Wave Checkout montre que ce modèle n'est pas disponible : chaque paiement doit être validé par le client dans son application, dans une session valable trente minutes (Wave, documentation Checkout, consultée le 6 novembre 2026). Aucune source officielle consultée n'indique de prélèvement automatique chez Orange Money Sénégal.
