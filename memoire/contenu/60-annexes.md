@@ -19,11 +19,11 @@ Les annexes sont numérotées par une lettre et appelées dans le texte.
 
 **Projet :** Fayeeku — plateforme SaaS de gestion des encaissements récurrents par mobile money
 
-**Étudiant :** Serigne Fallou SECK [[à vérifier]]
+**Étudiant :** Serigne Fallou SECK
 
 Je déclare avoir utilisé les outils suivants :
 
-- **Google AI Studio (Gemini)**, [[dates exactes]], pour générer le prototype initial de l'interface ;
+- **Google AI Studio (Gemini)**, en février et mars 2026, pour générer le prototype initial de l'interface ;
 - **Claude Code (modèle Claude Opus 5.5, Anthropic)**, du 31 octobre au [[date]] 2026, pour l'analyse du prototype, la correction de défauts, l'écriture du serveur, des tests, de la configuration de déploiement, des diagrammes, de la documentation technique et d'une première version de la rédaction de ce mémoire.
 
 Les parties concernées sont [[chapitres, annexes, fichiers — à préciser]].

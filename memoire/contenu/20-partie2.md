@@ -15,7 +15,7 @@ Tableau: Comparaison des démarches de gestion de projet
 | Kanban | Flux continu de tâches visualisé sur un tableau, travail en cours limité | Léger, adapté à une personne | Peu de jalons formels |
 | **Itératif et incrémental** (retenu) | Livrer le produit par incréments fonctionnels, chacun vérifié avant le suivant | Adapté à un projet individuel et à des besoins qui évoluent ; chaque incrément est testé et enregistré dans Git | Exige une discipline de vérification à chaque étape |
 
-**Démarche retenue : itérative et incrémentale**, avec un suivi des tâches de type Kanban. [[À VÉRIFIER : préciser l'outil de suivi réellement utilisé — tableau Trello ou Notion, liste de tâches, carnet — ou indiquer qu'aucun outil dédié n'a été utilisé en dehors de Git.]]
+**Démarche retenue : itérative et incrémentale**, avec un suivi des tâches de type Kanban dans **Trello**. L'avancement du code est suivi dans **Git**.
 
 Ce choix se justifie par trois raisons :
 
@@ -52,7 +52,7 @@ Le tableau ci-dessous présente le planning **réalisé**, reconstitué à parti
 Tableau: Planning réalisé
 | Période | Activité | Lot | Trace |
 |---|---|---|---|
-| [[Février–mars 2026 — à vérifier]] | Génération du prototype d'interface avec Google AI Studio | — | Commit `19fc80e` |
+| Février–mars 2026 | Génération du prototype d'interface avec Google AI Studio | — | Commit `19fc80e` |
 | 31 octobre 2026 | Reprise du projet : localisation, lancement, analyse de l'état réel du prototype | L1 | Journal d'IA |
 | 6 novembre 2026 | Correction des défauts bloquants de la démonstration | L4 | Commit `6a50292` |
 | 6 novembre 2026 | Étude des API Wave et Orange Money ; reconception (pas de débit automatique) | L1, L3 | Journal d'IA |
@@ -68,7 +68,12 @@ Tableau: Planning réalisé
 
 ### 3.5 Outils de suivi et gestion des versions
 
-Le code est versionné avec **Git**. Les règles suivantes ont été appliquées :
+Deux outils ont servi au suivi :
+
+- **Trello**, pour les tâches à faire, en cours et terminées ;
+- **Git**, pour le code.
+
+Pour Git, les règles suivantes ont été appliquées :
 
 - **Un commit par incrément cohérent**, avec un message en français qui décrit le changement. Le premier commit conserve le prototype généré par Google AI Studio tel quel : il permet de distinguer ce qui a été généré, ce qui a été assisté et ce qui est personnel.
 - **Marquage des contributions de l'IA :** les commits réalisés avec l'assistance de Claude Code portent la mention `Co-Authored-By: Claude`.

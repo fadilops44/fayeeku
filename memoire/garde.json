@@ -1,14 +1,22 @@
 {
   "auteur": "Serigne Fallou SECK",
   "republique": "République du Sénégal — Un Peuple, Un But, Une Foi",
-  "universite": "[[À COMPLÉTER : université de rattachement de l'École 221]]",
-  "ecole": "ÉCOLE 221",
-  "logo": "[[Insérer ici le logo de l'École 221 et, si souhaité, celui de Fayeeku]]",
+  "universite": "",
+  "ecole": "ÉCOLE SUPÉRIEURE PROFESSIONNELLE (ESP) 221",
+  "logo": "",
   "diplome": "Mémoire de fin de formation pour l'obtention de la Licence professionnelle",
   "specialite": "Spécialité : Génie logiciel",
   "titre": "Conception et réalisation de Fayeeku, une plateforme SaaS de gestion des encaissements récurrents par mobile money (Wave et Orange Money)",
   "soustitre": "Cas des écoles, centres de formation, salles de sport et associations au Sénégal",
-  "gauche": ["Présenté par :", "Serigne Fallou SECK [[à vérifier]]"],
-  "droite": ["Sous l'encadrement de :", "[[À COMPLÉTER : nom, titre et fonction de l'encadreur]]"],
-  "annee": "Année académique [[2025-2026 — à vérifier]]"
+  "gauche": [
+    "Présenté par :",
+    "Serigne Fallou SECK"
+  ],
+  "droite": [
+    "Sous l'encadrement de :",
+    "Birane Baila WANE",
+    "Lead développeur Full Stack, architecte logiciel"
+  ],
+  "annee": "Année académique [[2025-2026 — à vérifier]]",
+  "logoImage": "memoire/images/logo-esp221.png"
 }

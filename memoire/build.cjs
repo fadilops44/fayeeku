@@ -17,7 +17,7 @@ const path = require('path');
 const {
   AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak,
   PageNumber, PageOrientation, Paragraph, SequentialIdentifier, ShadingType, Table, TableCell, TableOfContents,
-  TableRow, TabStopType, TextRun, VerticalAlign, WidthType, NumberFormat, HighlightColor, SectionType,
+  TableRow, TableBorders, TabStopType, TextRun, VerticalAlign, WidthType, NumberFormat, HighlightColor, SectionType,
 } = require('docx');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -253,14 +253,25 @@ const sections = [];
 
 // 1. Page de garde (sans numéro)
 const garde = JSON.parse(fs.readFileSync(path.join(__dirname, 'garde.json'), 'utf8'));
+// Logo de l'école, centré, 240 px de large
+function logoParagraph(rel) {
+  const file = path.join(ROOT, rel);
+  const { w, h } = pngSize(file);
+  return new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 240, after: 240 },
+    children: [new ImageRun({ type: 'png', data: fs.readFileSync(file), transformation: { width: 240, height: Math.round((240 * h) / w) } })],
+  });
+}
 const center = (text, size, extra = {}) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 120, line: 276 }, children: runs(text, { size, font: HEAD_FONT, ...extra }) });
 sections.push({
   properties: { page: { size: pageSize(false), margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
   children: [
     center(garde.republique, 20),
-    center(garde.universite, 22, { bold: true }),
+    ...(garde.universite ? [center(garde.universite, 22, { bold: true })] : []),
+    ...(garde.logoImage ? [logoParagraph(garde.logoImage)] : []),
     center(garde.ecole, 26, { bold: true, color: ACCENT }),
-    center(garde.logo, 18, { color: '7A8594' }),
+    ...(garde.logo ? [center(garde.logo, 18, { color: '7A8594' })] : []),
     new Paragraph({ spacing: { before: 600 }, children: [] }),
     center(garde.diplome, 24, { bold: true }),
     center(garde.specialite, 22),
@@ -276,10 +287,11 @@ sections.push({
     new Table({
       width: { size: CONTENT_W, type: WidthType.DXA },
       columnWidths: [CONTENT_W / 2, CONTENT_W / 2],
+      borders: TableBorders.NONE,
       rows: [new TableRow({
         children: [garde.gauche, garde.droite].map((lines, k) => new TableCell({
           width: { size: CONTENT_W / 2, type: WidthType.DXA },
-          borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
+          borders: TableBorders.NONE,
           children: lines.map((l, j) => new Paragraph({
             alignment: k === 0 ? AlignmentType.LEFT : AlignmentType.RIGHT,
             spacing: { after: 60 },

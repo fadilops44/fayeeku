@@ -16,6 +16,7 @@ Tableau: Environnement de développement
 | File de tâches | Redis 7 (conteneur Docker) |
 | Conteneurs | Docker Desktop, Docker Compose |
 | Gestion de versions | Git |
+| Suivi des tâches | Trello |
 | Éditeur | Visual Studio Code |
 | Navigateur de test | Google Chrome, piloté sans interface pour les tests de bout en bout |
 | Assistance IA | Claude Code (modèle Claude Opus 5.5, Anthropic) ; Google AI Studio pour le prototype initial |

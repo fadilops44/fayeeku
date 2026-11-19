@@ -8,7 +8,7 @@ Cette première partie situe le projet. Le chapitre 1 présente l'environnement 
 
 #### 1.1.1 Environnement du projet
 
-Fayeeku est un projet de fin de formation mené **individuellement** dans le cadre de la Licence professionnelle Génie logiciel de l'École 221. [[À VÉRIFIER : si le projet a été mené pour une entreprise ou une structure d'accueil, la présenter ici — activité, taille, service concerné.]]
+Fayeeku est un projet de fin de formation mené **individuellement** dans le cadre de la Licence en Génie logiciel de l'École Supérieure Professionnelle (ESP) 221. Il n'est rattaché à aucune entreprise ni à aucun stage. C'est un produit conçu pour être proposé en ligne (SaaS) à toute structure des secteurs visés : écoles et centres de formation, salles de sport, associations.
 
 Le projet est né d'une idée de produit : un service sénégalais d'encaissement récurrent par Wave et Orange Money, destiné aux structures qui encaissent des frais ou des cotisations de façon régulière. Une première version de l'interface a été produite avec Google AI Studio, un outil de génération de code par IA. Cette version servait de maquette ; le présent travail en fait un produit fonctionnel.
 
@@ -18,7 +18,7 @@ Tableau: Acteurs du projet et de la solution
 | Acteur | Rôle | Relation avec Fayeeku |
 |---|---|---|
 | Étudiant | Porteur du projet : analyse, conception, réalisation, tests, rédaction | Concepteur et développeur |
-| Encadreur | Suivi méthodologique, validation des choix | [[À COMPLÉTER : nom, fonction, fréquence des points de suivi]] |
+| Encadreur | Suivi méthodologique, validation des choix | Birane Baila WANE, lead développeur Full Stack et architecte logiciel [[fréquence des points de suivi à préciser]] |
 | Marchand (gérant) | École, centre de formation, salle de sport, association qui encaisse des paiements récurrents | Utilisateur principal, bénéficiaire |
 | Membre | Élève, parent, adhérent ou client du marchand ; paie depuis son téléphone | Utilisateur sans compte, bénéficiaire |
 | Administrateur de la plateforme | Exploite Fayeeku, supervise les marchands | Utilisateur interne |
