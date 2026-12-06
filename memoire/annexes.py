@@ -66,7 +66,7 @@ Je déclare avoir utilisé les outils suivants :
 - **Google AI Studio (Gemini)**, en février et mars 2026, pour générer le prototype initial de l'interface ;
 - **Claude Code (modèle Claude Opus 5.5, Anthropic)**, du 31 octobre au 6 décembre 2026, pour l'analyse du prototype, la correction de défauts, l'écriture du serveur, des tests, de la configuration de déploiement, des diagrammes, de la documentation technique et d'une première version de la rédaction de ce mémoire.
 
-Les parties concernées sont : le code du serveur, des tests et de la configuration de déploiement ; les corrections de l'interface ; la documentation technique du dossier `docs/` et les diagrammes UML ; une première version de tous les chapitres et annexes de ce mémoire, la page de garde, la recherche des sources et des prix (chapitres 1 et 5). La mise en forme des sections 2.1 et 2.2 a été faite à partir des informations que j'ai fournies sur le cas du vendeur IPTV ; aucun résultat n'y a été ajouté par l'IA.
+Les parties concernées sont : le code du serveur, des tests et de la configuration de déploiement ; les corrections de l'interface ; la documentation technique du dossier `docs/` et les diagrammes UML ; une première version de tous les chapitres et annexes de ce mémoire, la page de garde, la recherche des sources et des prix (chapitres 1 et 5). Les remerciements, la dédicace et les acquis de la conclusion ont été mis en forme à ma demande, à partir de mes indications (mon encadreur et coach depuis l'Orange Digital Center, ma mère). La mise en forme des sections 2.1 et 2.2 a été faite à partir des informations que j'ai fournies sur le cas du vendeur IPTV ; aucun résultat n'y a été ajouté par l'IA.
 
 J'ai effectué les vérifications suivantes : choix et validation des fonctionnalités proposées ; essais de l'application dans le navigateur ; présentation de l'application au vendeur IPTV ; relecture du mémoire et corrections (par exemple l'ajout des consultants parmi les structures visées) ; vérification des informations sur l'école et sur mon encadreur.
 
@@ -83,8 +83,9 @@ J'assume la responsabilité du contenu remis et je peux expliquer les méthodes,
 
 Tableau: Journal synthétique des usages de l'IA
 {journal}
-| 16 nov. 2026 — Claude Code | Première version de la rédaction du mémoire à partir de la documentation du projet ; parties à compléter signalées en surligné | Relue par l'étudiant, qui a fourni ses informations (nom, encadreur, école, logo, outils de suivi) et corrigé le résumé |
+| 16 nov. 2026 — Claude Code | Première version de la rédaction du mémoire à partir de la documentation du projet ; passages manquants signalés en surligné, tous complétés depuis | Relue par l'étudiant, qui a fourni ses informations (nom, encadreur, école, logo, outils de suivi) et corrigé le résumé |
 | 19 nov. 2026 — Claude Code | Intégration de l'origine du projet (cas du vendeur IPTV, raconté par l'étudiant) et des informations sur l'école (site officiel, avis de l'ANAQ-Sup) | Informations fournies ou validées par l'étudiant ; avis ANAQ-Sup lu sur le document original |
+| 6 déc. 2026 — Claude Code | Mise en forme des remerciements, de la dédicace, des acquis et des contributions personnelles à partir des indications de l'étudiant | Rédigé à la demande de l'étudiant, qui en assume le contenu |
 | 6 déc. 2026 — Claude Code (recherche web) | Page de garde refaite sur le modèle de l'école ; chiffres BCEAO, comparaison des solutions, prix des fournisseurs et seuil de rentabilité ; mise en forme du recueil des besoins à partir des informations de l'étudiant | Chaque chiffre relevé sur la source officielle, avec la date de consultation ; sources inaccessibles (PayDunya) écartées plutôt que supposées ; choix (tarifs, année, absence de planning daté) confirmés par l'étudiant |
 
 **Contrôles appliqués aux productions de l'IA :**
@@ -105,14 +106,12 @@ Tableau: Matrice de traçabilité des exigences
 ---saut
 ## Annexe D — Suivi des retours de prélecture
 
-Ce tableau sera rempli à réception des remarques de prélecture.
+Cette version est celle envoyée pour la prélecture. Les remarques reçues seront consignées dans le tableau ci-dessous, avec la correction apportée, dans la version finale.
 
 Tableau: Suivi des retours de prélecture
 | Retour reçu (remarque et date) | Correction apportée | Emplacement et statut |
 |---|---|---|
-|  |  |  |
-|  |  |  |
-|  |  |  |
+| Aucun retour reçu à la date d'envoi | — | — |
 
 ---paysage
 ## Annexe E — Plan de tests détaillé

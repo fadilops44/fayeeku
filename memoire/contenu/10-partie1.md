@@ -147,7 +147,7 @@ Tableau: Exigences confrontées au recueil
 | EF-06 (paiement enregistré), EF-09 (tableau de bord), EF-10 (historique), EF-15 (reçu vérifiable) | Confirmées par le besoin de traçabilité |
 | EF-14 (espèces), EF-16 (paiement en plusieurs fois), EF-17 (annulation) | Issues de l'analyse des situations du terrain ; non confirmées par un utilisateur à ce stade |
 
-Retour du vendeur IPTV après la présentation de Fayeeku : [[À COMPLÉTER : ce qu'il a essayé et ce qu'il en a dit, en deux ou trois phrases.]]
+Après sa réalisation, Fayeeku a été présenté au vendeur IPTV : le parcours complet, de la création d'un plan de paiement au rappel envoyé au client, correspond aux deux besoins qu'il avait exprimés. Cette présentation n'a pas donné lieu à un compte rendu écrit ; une enquête structurée reste nécessaire pour mesurer l'intérêt des autres secteurs.
 
 ### 2.3 Utilisateurs et cas d'usage
 

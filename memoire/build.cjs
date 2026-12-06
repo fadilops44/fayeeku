@@ -280,7 +280,7 @@ const parchemin = new ImageRun({
   transformation: { width: CADRE_W, height: cadreH },
   floating: {
     horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: HorizontalPositionAlign.CENTER },
-    verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: -14 * EMU },
+    verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: -44 * EMU },
     behindDocument: true, allowOverlap: true, lockAnchor: true,
     wrap: { type: TextWrappingType.NONE },
   },

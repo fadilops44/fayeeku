@@ -51,4 +51,18 @@ Ces écarts tiennent à des dépendances externes et au délai. Ils ne remettent
    - vérification réglementaire auprès des autorités compétentes ;
    - choix d'un modèle de facturation compatible avec l'absence de détention de fonds.
 
-**Acquis.** [[À RÉDIGER PAR L'ÉTUDIANT, avec ses propres mots : acquis techniques (par exemple sécurisation d'une notification de paiement, transactions et verrous en base de données, tests automatisés, conteneurs, CI/CD) et méthodologiques (spécification d'exigences mesurables, traçabilité entre exigences et tests, usage contrôlé d'un agent d'IA, distinction entre réalisé et simulé). Ne citer que des acquis réels, que vous pouvez illustrer à l'oral.]]
+**Acquis.** Ce projet m'a d'abord apporté des acquis techniques :
+
+- sécuriser la réception d'une notification de paiement (signature vérifiée, traitement appliqué une seule fois) ;
+- protéger les données contre les accès simultanés grâce aux transactions et aux verrous de la base de données ;
+- écrire des tests automatisés et les relier aux exigences ;
+- conteneuriser une application avec Docker et préparer un pipeline d'intégration et de livraison continues.
+
+Il m'a aussi apporté des acquis de méthode :
+
+- partir d'un besoin réel, observé chez un proche, pour définir un produit ;
+- formuler des exigences mesurables et les vérifier une à une ;
+- distinguer clairement ce qui est réalisé de ce qui est simulé ;
+- utiliser un agent d'IA comme un outil, sous mon contrôle, en vérifiant chacun de ses résultats.
+
+Enfin, le projet m'a montré l'importance de deux points que je soignerai davantage à l'avenir : planifier le travail avec des dates dès le départ, et confronter les besoins à plusieurs utilisateurs avant de développer.

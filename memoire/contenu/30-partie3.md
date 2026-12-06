@@ -200,10 +200,10 @@ Tableau: Origine des différentes parties du code
 |---|---|
 | Interface visuelle (mise en page, styles, graphiques) | Prototype généré avec Google AI Studio (commit `19fc80e`), puis modifié |
 | Corrections, serveur, branchement de l'interface, tests, Docker, CI/CD, diagrammes, documentation technique | Réalisés avec l'assistance de Claude Code (commits marqués `Co-Authored-By: Claude`), sous la direction et la validation de l'étudiant |
-| Choix fonctionnels (fonctionnalités retenues, ordre de réalisation, corrections demandées) | Étudiant [[À COMPLÉTER : préciser vos contributions personnelles — décisions, vérifications, parties réécrites ou modifiées à la main]] |
+| Choix fonctionnels (fonctionnalités retenues, ordre de réalisation, corrections demandées) | Étudiant : idée du produit à partir du cas IPTV, choix des secteurs visés et des tarifs, choix des fonctionnalités retenues et de leur ordre, demandes de corrections (comptage des versements, annulation des espèces), essais de l'application, présentation au vendeur IPTV, relecture et corrections du mémoire |
 | Composants tiers | Bibliothèques libres listées dans `package.json` : React, Express, Prisma, BullMQ, Zod, PDFKit, qrcode, Helmet… |
 
-Le canevas demande que l'étudiant puisse expliquer le code et les choix. [[À COMPLÉTER : indiquer comment cette appropriation a été faite — relecture de chaque module, réécriture de certaines fonctions, tests ajoutés à la main…]]
+Le canevas demande que l'étudiant puisse expliquer le code et les choix. L'appropriation s'appuie sur trois supports : la documentation technique du dossier `docs/` (architecture, règles métier, matrice de traçabilité), les tests automatisés, qui décrivent le comportement attendu de chaque fonction, et les essais de l'application dans le navigateur. Elle porte en priorité sur les parties les plus sensibles, à expliquer en soutenance : la vérification des notifications de paiement signées, le verrouillage de l'échéance lors d'un encaissement et le cycle de facturation horaire.
 
 ### 6.9 Historique des contributions
 

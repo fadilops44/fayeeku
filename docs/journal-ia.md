@@ -8,7 +8,7 @@
 
 | Date et outil | Usage et élément concerné | Vérification et décision |
 |---|---|---|
-| Février–mars 2026 — Google AI Studio (Gemini) | Génération du prototype d'interface React (pages, styles, graphiques) — commit `19fc80e` | [[À COMPLÉTER : demandes formulées à AI Studio et éléments retenus, en une phrase.]] Analyse ultérieure : 4 bugs bloquants et des contenus inventés (chiffres de clientèle, faux témoignage) — corrigés ou retirés |
+| Février–mars 2026 — Google AI Studio (Gemini) | Génération du prototype d'interface React (pages, styles, graphiques) — commit `19fc80e` | Génération d'une interface de gestion des paiements récurrents à partir d'une description du besoin ; seule la base visuelle a été conservée. Analyse ultérieure : 4 bugs bloquants et des contenus inventés (chiffres de clientèle, faux témoignage) — corrigés ou retirés |
 | 31 oct. 2026 — Claude Code (Claude Opus 5.5) | Localisation du projet sur le poste, lancement, analyse de l'état réel du prototype | Constat vérifié par lecture du code et exécution dans un navigateur |
 | 6 nov. 2026 — Claude Code | Correction de 4 bugs de la démo — commit `6a50292` | Parcours rejoué dans Chrome : 10/10 |
 | 6 nov. 2026 — Claude Code (recherche web) | Étude des API Wave Checkout et Orange Money | Documentation officielle Wave consultée ([checkout](https://docs.wave.com/checkout), [webhook](https://docs.wave.com/webhook)). Pour Orange Money, seules des sources secondaires et contradictoires ont été trouvées → intégration non réalisée, simulée |
@@ -18,7 +18,7 @@
 | 6 nov. 2026 — Claude Code | Pagination des listes ; session révoquée si le compte disparaît (anomalie A-11) — commits `8697127`, `829bcb1` | Vérifié dans Chrome (page 2 : « 11–20 sur 29 ») ; 40/40 tests |
 | 6 nov. 2026 — Claude Code | Fonctionnalités proposées par l'IA et **choisies par l'étudiant** : paiement en espèces, reçu PDF vérifiable par QR code, paiement en plusieurs fois (EF-14 à EF-16) | 48/48 tests (8 nouveaux), parcours dans Chrome sans erreur JavaScript, PDF contrôlé visuellement |
 | 6 nov. 2026 — Claude Code | Corrections demandées par l'étudiant après analyse des limites : versements comptés à leur date (anomalie A-13), annulation d'un encaissement en espèces (EF-17) | 51/51 tests (3 nouveaux), vérification dans Chrome sur une copie de test, PDF contrôlé visuellement |
-| 6 nov. 2026 — Claude Code | Rédaction de la documentation technique (`docs/`) | **À relire par l'étudiant** : vérifier chaque affirmation, compléter les parties marquées « à compléter » |
+| 6 nov. 2026 — Claude Code | Rédaction de la documentation technique (`docs/`) | Reprise lors de la rédaction du mémoire : chiffres recoupés avec les preuves datées et les sources officielles |
 
 ## 2. Contrôles effectués sur les productions de l'IA
 

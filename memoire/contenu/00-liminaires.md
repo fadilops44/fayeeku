@@ -1,10 +1,24 @@
 #! Remerciements
 
-[[À RÉDIGER PAR L'ÉTUDIANT : remercier les personnes ayant réellement contribué au travail — encadreur, équipe pédagogique de l'École 221, personnes interrogées lors du recueil des besoins, proches. Une page au maximum. Ce texte est personnel : il ne doit pas être produit par un outil d'IA.]]
+Au terme de ce travail, je tiens à exprimer ma reconnaissance à toutes les personnes qui ont contribué à sa réalisation.
+
+Je remercie tout particulièrement **M. Birane Baila WANE**, mon encadreur, lead développeur Full Stack et architecte logiciel. Je l'ai connu comme coach à l'**Orange Digital Center**, et il m'accompagne depuis. Ses conseils et son soutien m'ont aidé à progresser et à mener ce projet jusqu'au bout.
+
+Je remercie la direction et l'équipe pédagogique de l'**École Supérieure Professionnelle (ESP) 221** pour la formation reçue tout au long du cycle de Licence, ainsi que les membres du jury, qui ont accepté d'évaluer ce travail.
+
+Je remercie l'ami vendeur d'abonnements IPTV dont les difficultés quotidiennes sont à l'origine de Fayeeku, et qui a pris le temps de découvrir l'application.
+
+Enfin, je remercie ma mère et toute ma famille pour leur patience, leurs prières et leur soutien constant.
 
 #! Dédicace
 
-[[À RÉDIGER PAR L'ÉTUDIANT : texte personnel et sobre, une page au maximum.]]
+*À ma mère,*
+*pour son amour, ses sacrifices et ses prières, qui m'accompagnent à chaque étape.*
+
+*À M. Birane Baila WANE,*
+*mon coach depuis l'Orange Digital Center, pour son soutien et sa confiance.*
+
+*À toute ma famille et à mes proches.*
 
 #! Préambule
 
