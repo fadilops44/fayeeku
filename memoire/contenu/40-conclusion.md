@@ -39,7 +39,7 @@ Ces écarts tiennent à des dépendances externes et au délai. Ils ne remettent
 1. **Mise en ligne** sur un serveur public en HTTPS et première exécution du pipeline CI/CD. C'est indispensable pour que les liens de paiement et les QR codes fonctionnent depuis un téléphone.
 2. **Paiement Wave réel**, avec un compte Wave Business, puis intégration d'Orange Money dès qu'une documentation officielle est accessible.
 3. **Envoi automatique des rappels** par l'API WhatsApp Business, qui est payante et soumise à validation, avec un SMS de secours pour les membres sans WhatsApp.
-4. **Fonctions demandées par le terrain :**
+4. **Fonctions envisagées pour le terrain**, à confirmer par l'enquête auprès des marchands :
    - import des membres depuis un fichier Excel ;
    - espace membre regroupant ses échéances et ses reçus ;
    - compte caissier aux droits limités ;

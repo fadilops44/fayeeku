@@ -92,7 +92,7 @@ Tableau: Comparaison des solutions envisageables (sites officiels consultés le 
 
 Sources : wave.com/fr/business, paytech.sn, stripe.com/billing, stripe.com/billing/pricing et stripe.com/global, consultés le 6 décembre 2026. « Non indiqué » signifie que la fonction n'est pas mentionnée sur le site officiel, pas qu'elle n'existe pas. Le site de PayDunya, autre agrégateur sénégalais, n'a pas pu être consulté (accès refusé) : il n'est donc pas comparé.
 
-**Apport du projet.** D'après cette comparaison, aucune des solutions consultées ne réunit, sur son site, les trois éléments suivants que combine :
+**Apport du projet.** D'après cette comparaison, aucune des solutions consultées ne réunit, sur son site, les trois éléments suivants, que Fayeeku combine :
 
 - un suivi orienté **échéances**, avec rappels et règles d'impayés, et pas seulement l'encaissement ;
 - une adaptation à l'absence de prélèvement automatique, grâce au lien personnel et permanent ;

@@ -251,7 +251,7 @@ Tableau: Environnement de test
 | Poste | MacBook (Apple Silicon), macOS ; Node.js 24.13 (développement) et 22 (image Docker) |
 | Base de données | PostgreSQL 16 ; base dédiée `fayeeku_test` pour les tests automatisés, avec un garde-fou qui refuse toute base dont le nom ne finit pas par `_test` |
 | Navigateur | Google Chrome sans interface, piloté par le protocole DevTools |
-| Données | Jeu de démonstration fictif : 2 marchands, 8 membres, 2 plans, 20 échéances payées, retards et une suspension |
+| Données | Jeu de démonstration fictif : 2 marchands, 8 membres (9 avec le numéro de test facultatif utilisé pour les mesures), 2 plans, 20 échéances payées, retards et une suspension |
 | Paiements | Mode simulation : le simulateur envoie des notifications signées au format Wave, par une vraie requête HTTP |
 
 ### 7.2 Niveaux de test
@@ -384,7 +384,7 @@ Tableau: Comparaison des modèles d'hébergement
 | Kubernetes | Montée en charge, haute disponibilité | Complexité disproportionnée pour un prototype | Écarté |
 | Fonctions à la demande | Paiement à l'usage | Inadapté aux tâches planifiées et aux connexions persistantes à la base | Écarté |
 
-**Fournisseur retenu : Hetzner Cloud**, offre CPX22 (2 vCPU, 4 Go, 80 Go), région d'Helsinki, avec l'option de sauvegardes automatiques. Coût estimé : environ 13 052 FCFA par mois, imprévus compris (chapitre 5). Hetzner facture un prix mensuel plafonné : le coût ne peut pas dériver comme avec une facturation à l'usage, ce qui rend une alerte budgétaire moins nécessaire. Choix à confirmer au moment de la commande : l'offre était indiquée « momentanément indisponible » le 6 décembre 2026.
+**Fournisseur retenu : Hetzner Cloud**, offre CPX22 (2 vCPU, 4 Go, 80 Go), région d'Helsinki (Finlande), avec l'option de sauvegardes automatiques. Coût estimé : environ 13 052 FCFA par mois, imprévus compris (chapitre 5). Hetzner facture un prix mensuel plafonné : le coût ne peut pas dériver comme avec une facturation à l'usage, ce qui rend une alerte budgétaire moins nécessaire. Choix à confirmer au moment de la commande : l'offre était indiquée « momentanément indisponible » le 6 décembre 2026. Un hébergement hors du Sénégal implique aussi un transfert de données personnelles (noms et téléphones des membres) : les formalités auprès de la Commission de protection des données personnelles doivent être accomplies avant la mise en production avec des données réelles. Un hébergeur situé au Sénégal reste une alternative à étudier.
 
 Sur le serveur, quatre éléments tournent :
 
@@ -533,7 +533,7 @@ En cas d'échec d'un contrôle, l'agent corrige et relance la vérification avan
 Tableau: Évaluation du pipeline agentique
 | Mesure | Valeur observée |
 |---|---|
-| Défauts détectés par les contrôles automatiques avant validation | 13 (registre A-01 à A-13) |
+| Anomalies enregistrées et corrigées | 13 (registre A-01 à A-13), dont 5 détectées par les contrôles automatiques : tests (A-05, A-12), parcours complet (A-07, A-08) et audit des dépendances (A-10) ; les autres par lecture du code, utilisation ou analyse des limites |
 | Faux échecs dus aux scripts de test eux-mêmes | Une dizaine, tous corrigés dans le script et non dans l'application |
 | Erreurs de l'agent rattrapées par les contrôles | Apostrophe non échappée qui empêchait la construction (A-08) ; tests mal écrits ; capture mobile faussée par la largeur minimale de Chrome ; sélecteurs de test sensibles aux majuscules |
 | Interventions humaines | Choix du périmètre, des fonctionnalités et des corrections ; validation des résultats ; décision de ne pas modifier les données de l'étudiant |

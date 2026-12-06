@@ -9,13 +9,20 @@
   ],
   "ecole": "École Supérieure Professionnelle (ESP) 221",
   "logoImage": "memoire/images/garde/logo-ecole221-ecusson.png",
-  "diplome": "Mémoire de fin de cycle pour l'obtention de la Licence",
+  "diplome": "Mémoire de fin de cycle pour l'obtention de la Licence professionnelle",
   "specialite": "Spécialité : Génie logiciel",
   "cadre": "memoire/images/garde/parchemin.png",
   "titre": "Conception et réalisation de Fayeeku, une plateforme SaaS de gestion des encaissements récurrents par mobile money (Wave et Orange Money)",
   "soustitre": "Cas des écoles, centres de formation, salles de sport et associations au Sénégal",
-  "gauche": ["Présenté et soutenu par :", "M. Serigne Fallou SECK"],
-  "droite": ["Sous la direction de :", "M. Birane Baila WANE", "Lead développeur Full Stack, architecte logiciel"],
+  "gauche": [
+    "Présenté et soutenu par :",
+    "M. Serigne Fallou SECK"
+  ],
+  "droite": [
+    "Sous la direction de :",
+    "M. Birane Baila WANE",
+    "Lead développeur Full Stack, architecte logiciel"
+  ],
   "annee": "Année académique 2025-2026",
   "couleur": "A82D55"
 }
