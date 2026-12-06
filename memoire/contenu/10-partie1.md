@@ -18,7 +18,7 @@ Tableau: Acteurs du projet et de la solution
 | Acteur | Rôle | Relation avec Fayeeku |
 |---|---|---|
 | Étudiant | Porteur du projet : analyse, conception, réalisation, tests, rédaction | Concepteur et développeur |
-| Encadreur | Suivi méthodologique, validation des choix | Birane Baila WANE, lead développeur Full Stack et architecte logiciel [[fréquence des points de suivi à préciser]] |
+| Encadreur | Suivi méthodologique, validation des choix | Birane Baila WANE, lead développeur Full Stack et architecte logiciel ; premier retour formel attendu à la prélecture |
 | Marchand (gérant) | École, centre de formation, salle de sport, association qui encaisse des paiements récurrents | Utilisateur principal, bénéficiaire |
 | Membre | Élève, parent, adhérent ou client du marchand ; paie depuis son téléphone | Utilisateur sans compte, bénéficiaire |
 | Administrateur de la plateforme | Exploite Fayeeku, supervise les marchands | Utilisateur interne |
@@ -39,7 +39,7 @@ Tableau: Contraintes du projet
 | Délai | Dépôt pour prélecture le 27 novembre 2026, dépôt final le 11 décembre 2026 | Périmètre priorisé (méthode MoSCoW) ; fonctionnalités secondaires reportées en perspectives |
 | Budget | Aucun budget engagé pour le prototype | Logiciels libres uniquement, exécution locale, pas d'hébergement payant |
 | Accès aux opérateurs | Pas de compte Wave Business ni de clé d'API de production | Simulateur au format Wave pour démontrer et tester ; paiement réel non testé |
-| Réglementation | Un service qui détiendrait les fonds de ses clients relèverait de la réglementation des établissements de paiement | Architecture où l'argent va directement sur le compte du marchand [[À VÉRIFIER : référence réglementaire BCEAO à citer]] |
+| Réglementation | Un service qui détiendrait les fonds de ses clients relèverait de la réglementation des établissements de paiement | Architecture où l'argent va directement sur le compte du marchand (BCEAO, Instruction n° 001-01-2024 du 23 janvier 2024 relative aux services de paiement dans l'UMOA) |
 | Données personnelles | Noms et numéros de téléphone de membres | Données fictives pour le développement et la démonstration ; minimisation des données affichées |
 | Équipe | Un seul étudiant | Usage encadré d'un agent d'IA ; tests automatisés pour compenser l'absence de relecture par des pairs |
 
@@ -47,9 +47,9 @@ Tableau: Contraintes du projet
 
 #### 1.2.1 Pratiques existantes
 
-[[À COMPLÉTER À PARTIR DU RECUEIL DES BESOINS : décrire comment les structures interrogées encaissent et suivent aujourd'hui leurs paiements récurrents — outils utilisés, temps passé, part des espèces et du paiement mobile, fréquence des retards. Ne rien affirmer ici qui n'ait été observé ou recueilli.]]
+Un seul cas a été observé directement : celui du vendeur d'abonnements IPTV à l'origine du projet (section 2.1). Il compte de nombreux clients qui paient chaque mois. Deux tâches lui prennent un temps croissant : relancer chaque client avant ou après la fin de son abonnement, et garder une trace fiable de qui a payé, quand et par quel moyen. Aucune structure des autres secteurs visés (écoles, salles de sport, associations) n'a encore été interrogée.
 
-Les pratiques ci-dessous constituent les **hypothèses de départ** du projet. Elles doivent être confirmées ou corrigées par le recueil des besoins :
+Les pratiques ci-dessous constituent les **hypothèses de départ** du projet. Hormis les relances et la traçabilité, observées chez le vendeur IPTV, elles n'ont pas encore été vérifiées sur le terrain :
 
 - le suivi des paiements est tenu dans un cahier ou un tableur ;
 - le marchand communique son numéro Wave ou Orange Money, et le membre envoie l'argent par transfert ;
@@ -79,20 +79,20 @@ Pour Orange Money Sénégal, aucune documentation officielle d'API marchand n'a 
 
 #### 1.2.4 Solutions comparables
 
-[[À VÉRIFIER ET SOURCER : le canevas exige de comparer les solutions existantes avec des sources vérifiées. Pour chaque solution ci-dessous, consulter son site officiel, noter la date de consultation et corriger les cases. Les cases marquées « ? » n'ont pas été vérifiées.]]
-
-Tableau: Comparaison des solutions envisageables (à vérifier)
-| Critère | Tableur + WhatsApp | Lien de paiement de l'opérateur | Agrégateur de paiement local | Plateforme d'abonnement internationale | Fayeeku |
+Tableau: Comparaison des solutions envisageables (sites officiels consultés le 6 décembre 2026)
+| Critère | Tableur + WhatsApp | Wave Business (opérateur) | PayTech (agrégateur local) | Stripe Billing (plateforme internationale) | Fayeeku |
 |---|---|---|---|---|---|
-| Paiement par Wave / Orange Money | Par transfert manuel | Oui (un opérateur) | ? | ? | Wave (code), Orange Money (simulé) |
-| Calendrier d'échéances récurrentes | Manuel | ? | ? | Oui (carte bancaire) | Oui |
-| Rappels avant et après échéance | Manuels | ? | ? | ? | Oui, préparés automatiquement |
-| Suivi des retards et suspension | Manuel | Non | ? | ? | Oui |
-| Paiements en espèces dans le même suivi | Oui, manuel | Non | ? | ? | Oui |
-| Reçu vérifiable | Non | ? | ? | ? | Oui (QR code) |
-| Coût pour le marchand | Nul | Frais de l'opérateur | ? | ? | À définir (chapitre 5) |
+| Paiement par Wave / Orange Money | Par transfert manuel | Wave uniquement | Oui : Orange Money, Wave, Free Money, Wizall, E-money, cartes | Non indiqué ; Sénégal absent des pays où l'on peut ouvrir un compte Stripe | Wave (code), Orange Money (simulé) |
+| Calendrier d'échéances récurrentes | Manuel | Non indiqué | Non indiqué | Oui (abonnements, factures récurrentes) | Oui |
+| Rappels avant et après échéance | Manuels | Non indiqué | Non indiqué | Courriels pour paiements manqués ou en retard | Oui, préparés automatiquement (WhatsApp) |
+| Suivi des retards et suspension | Manuel | Non indiqué | Non indiqué | Gestion de l'état des abonnements | Oui |
+| Paiements en espèces dans le même suivi | Oui, manuel | Non indiqué | Non indiqué | Non indiqué | Oui |
+| Reçu vérifiable | Non | Non indiqué | Reçus imprimés (terminal de paiement) | Factures envoyées au client | Oui (QR code) |
+| Coût pour le marchand | Nul | 20 000 FCFA gratuits par jour, puis 1 % (application Business) | 1,5 % à 2 % sur le mobile money selon le chiffre d'affaires (offre e-commerce) | 0,7 % du volume facturé, en plus des frais de paiement | Abonnement de 4 900 à 24 900 FCFA par mois (chapitre 5) |
 
-**Apport du projet.** D'après cette première analyse, encore à confirmer par des sources, Fayeeku se distingue par la combinaison de trois éléments :
+Sources : wave.com/fr/business, paytech.sn, stripe.com/billing, stripe.com/billing/pricing et stripe.com/global, consultés le 6 décembre 2026. « Non indiqué » signifie que la fonction n'est pas mentionnée sur le site officiel, pas qu'elle n'existe pas. Le site de PayDunya, autre agrégateur sénégalais, n'a pas pu être consulté (accès refusé) : il n'est donc pas comparé.
+
+**Apport du projet.** D'après cette comparaison, aucune des solutions consultées ne réunit, sur son site, les trois éléments suivants que combine :
 
 - un suivi orienté **échéances**, avec rappels et règles d'impayés, et pas seulement l'encaissement ;
 - une adaptation à l'absence de prélèvement automatique, grâce au lien personnel et permanent ;
@@ -118,14 +118,12 @@ Tableau: Constat sur le prototype initial
 
 ### 2.1 Démarche de recueil des besoins
 
-[[À RÉDIGER PAR L'ÉTUDIANT À PARTIR DE LA COLLECTE RÉELLEMENT MENÉE — cette section ne doit pas être produite par l'IA. Préciser les points suivants.]]
+Le recueil auprès des utilisateurs s'est limité à un seul cas :
 
-- [[La ou les méthodes utilisées : entretiens, questionnaire, observation, analyse documentaire.]]
-- [[Les participants : nombre, type de structure (école, salle de sport, association…), fonction de la personne interrogée, sans nom ni information personnelle inutile.]]
-- [[Les dates et conditions de la collecte : sur place, par téléphone, en ligne.]]
-- [[Les limites : petit échantillon, biais de sélection, etc.]]
-
-Un guide d'entretien proposé figure en annexe I : il est à adapter avant usage.
+- **Méthode :** observation et échanges informels, puis présentation de l'application.
+- **Participant :** un vendeur d'abonnements de télévision par internet (IPTV), de l'entourage de l'auteur, qui compte de nombreux clients payant chaque mois.
+- **Période :** avant le démarrage du prototype (février 2026) pour le constat de départ ; après la réalisation pour la présentation de Fayeeku.
+- **Limites :** un seul participant, d'un seul secteur, choisi dans l'entourage de l'auteur. Ce recueil fait naître et confirme le besoin de départ, mais il ne valide pas les besoins des écoles, centres de formation, salles de sport et associations. L'enquête auprès de ces secteurs reste à mener ; le guide d'entretien proposé en annexe I a été préparé à cette fin.
 
 Les sources utilisées en complément du recueil auprès des utilisateurs sont :
 
@@ -137,7 +135,19 @@ Les sources utilisées en complément du recueil auprès des utilisateurs sont :
 
 ### 2.2 Synthèse du recueil
 
-[[À COMPLÉTER : présenter les résultats du recueil — besoins exprimés, fréquence de chaque besoin, citations courtes et anonymisées, surprises. Indiquer pour chaque exigence si elle est confirmée, modifiée ou ajoutée par le recueil (exigences de la section 2.4). Si le recueil contredit une exigence, ajuster la spécification plutôt que le recueil.]]
+Le cas du vendeur IPTV fait ressortir deux besoins :
+
+- **Relancer à temps**, sans oublier personne, avant et après la fin de chaque abonnement ;
+- **Garder une trace fiable** de chaque paiement : qui a payé, quand et par quel moyen.
+
+Tableau: Exigences confrontées au recueil
+| Exigences | Situation après le recueil |
+|---|---|
+| EF-03 (échéances et lien personnel), EF-07 (rappels), EF-08 (suspension et réactivation) | Confirmées par le besoin de relance du vendeur IPTV |
+| EF-06 (paiement enregistré), EF-09 (tableau de bord), EF-10 (historique), EF-15 (reçu vérifiable) | Confirmées par le besoin de traçabilité |
+| EF-14 (espèces), EF-16 (paiement en plusieurs fois), EF-17 (annulation) | Issues de l'analyse des situations du terrain ; non confirmées par un utilisateur à ce stade |
+
+Retour du vendeur IPTV après la présentation de Fayeeku : [[À COMPLÉTER : ce qu'il a essayé et ce qu'il en a dit, en deux ou trois phrases.]]
 
 ### 2.3 Utilisateurs et cas d'usage
 
@@ -183,7 +193,7 @@ Tableau: Exigences fonctionnelles
 | EF-16 | Un plan peut autoriser le paiement d'une échéance en plusieurs fois. | S | Option par plan ; versement minimum 1 000 FCFA, maximum le reste dû ; relances sur le reste ; suspension levée seulement quand l'échéance est soldée. |
 | EF-17 | Le marchand annule un encaissement en espèces saisi par erreur. | S | Motif obligatoire ; paiement conservé et tracé ; échéance de nouveau à payer ; reçu marqué « annulé » ; un paiement Wave ou Orange Money ne s'annule pas ainsi. |
 
-Les exigences EF-14 à EF-17 ont été ajoutées pendant le projet. Elles ne figuraient ni dans le prototype initial ni dans la première spécification : elles sont apparues en analysant les limites de la solution face aux situations du terrain (paiements au guichet, frais payés en plusieurs fois, besoin de preuve, erreurs de saisie). [[À CONFIRMER : indiquer si le recueil des besoins confirme ces quatre exigences.]]
+Les exigences EF-14 à EF-17 ont été ajoutées pendant le projet. Elles ne figuraient ni dans le prototype initial ni dans la première spécification : elles sont apparues en analysant les limites de la solution face aux situations du terrain (paiements au guichet, frais payés en plusieurs fois, besoin de preuve, erreurs de saisie). Le recueil, limité au cas IPTV, ne les confirme pas encore : elles restent à valider auprès des écoles et des associations, où les paiements au guichet sont plus probables.
 
 ### 2.5 Exigences non fonctionnelles
 

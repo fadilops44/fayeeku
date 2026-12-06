@@ -351,7 +351,7 @@ Chaque correction a été suivie d'une nouvelle exécution de l'ensemble des tes
 
 - Les tests ont tous été exécutés sur un poste local, avec des données fictives.
 - La sécurité a été vérifiée exigence par exigence, mais aucun audit de sécurité indépendant ni test d'intrusion n'a été mené.
-- Aucun test n'a été conduit avec de vrais utilisateurs. [[À COMPLÉTER : si un test d'utilisation a été mené avec un marchand ou un membre, le décrire ici — participants, tâches, observations.]]
+- Un seul test d'utilisation a eu lieu : la présentation de Fayeeku au vendeur d'abonnements IPTV à l'origine du projet (section 2.2). Aucun test n'a été mené avec une école, une salle de sport ou une association.
 
 ## Chapitre 8 — Déploiement CI/CD et cloud
 
@@ -370,7 +370,7 @@ Tableau: Opérations réellement exécutées
 | Mesure des temps de réponse sur l'image de production | p95 ≤ 122 ms | `performance.txt` |
 | Sauvegarde et restauration | Données identiques | `restauration.txt` |
 
-**Toutes ces opérations ont été exécutées sur le poste de développement, pas sur un serveur public.** Le pipeline GitHub Actions est écrit et relu, mais il n'a pas encore été exécuté : le dépôt n'est pas encore publié. La publication de l'image et le déploiement sur un serveur public en HTTPS restent à réaliser. [[À METTRE À JOUR après publication : capture de l'exécution du pipeline, identifiant de l'exécution, version déployée.]]
+**Toutes ces opérations ont été exécutées sur le poste de développement, pas sur un serveur public.** Le pipeline GitHub Actions est écrit et relu, mais il n'a pas encore été exécuté : le dépôt n'est pas encore publié. La publication de l'image et le déploiement sur un serveur public en HTTPS restent à réaliser. La capture de la première exécution du pipeline et l'identifiant de la version déployée seront ajoutés après la publication.
 
 ### 8.1 Architecture et infrastructure cloud
 
@@ -384,7 +384,7 @@ Tableau: Comparaison des modèles d'hébergement
 | Kubernetes | Montée en charge, haute disponibilité | Complexité disproportionnée pour un prototype | Écarté |
 | Fonctions à la demande | Paiement à l'usage | Inadapté aux tâches planifiées et aux connexions persistantes à la base | Écarté |
 
-[[À COMPLÉTER : fournisseur retenu, région choisie, coût estimé (chapitre 5), mise en place d'une alerte budgétaire si le fournisseur le permet.]]
+**Fournisseur retenu : Hetzner Cloud**, offre CPX22 (2 vCPU, 4 Go, 80 Go), région d'Helsinki, avec l'option de sauvegardes automatiques. Coût estimé : environ 13 052 FCFA par mois, imprévus compris (chapitre 5). Hetzner facture un prix mensuel plafonné : le coût ne peut pas dériver comme avec une facturation à l'usage, ce qui rend une alerte budgétaire moins nécessaire. Choix à confirmer au moment de la commande : l'offre était indiquée « momentanément indisponible » le 6 décembre 2026.
 
 Sur le serveur, quatre éléments tournent :
 
@@ -458,7 +458,7 @@ Tableau: Supervision prévue
 | Tentatives de fraude | Notifications de paiement refusées tracées dans le journal d'audit |
 | Sauvegardes | Tâche quotidienne ; test de restauration mensuel |
 
-**Responsabilités et limites de disponibilité.** Avec un seul serveur, une panne de la machine rend le service indisponible jusqu'à sa remise en route ou sa reconstruction à partir de la dernière sauvegarde. Cette limite est acceptable pour un lancement. Elle devra être levée quand le volume le justifiera, par exemple avec une base de données managée et un second serveur. [[À COMPLÉTER : responsable de l'exploitation et délai de rétablissement visé.]]
+**Responsabilités et limites de disponibilité.** Avec un seul serveur, une panne de la machine rend le service indisponible jusqu'à sa remise en route ou sa reconstruction à partir de la dernière sauvegarde. Cette limite est acceptable pour un lancement. Elle devra être levée quand le volume le justifiera, par exemple avec une base de données managée et un second serveur. Au lancement, l'exploitation est assurée par l'étudiant. Le délai de rétablissement visé est de 24 heures, avec une perte de données limitée à la dernière sauvegarde quotidienne.
 
 ### 8.4 Éléments fournis pour le déploiement
 
@@ -468,11 +468,11 @@ Tableau: Éléments attendus pour le déploiement et état
 | Schéma cloud | Fourni (diagramme de déploiement) |
 | Guide de déploiement | Fourni (section 8.3 et annexe F) |
 | Configuration du pipeline sans secret | Fournie (annexe H) |
-| Preuve d'une exécution du pipeline avec son statut | **Non disponible** : pipeline pas encore exécuté [[à ajouter après publication du dépôt]] |
+| Preuve d'une exécution du pipeline avec son statut | **Non disponible** : pipeline pas encore exécuté ; à ajouter après publication du dépôt |
 | Identifiant de la version déployée | **Non disponible** : pas encore déployé |
 | Tests après déploiement | Exécutés contre l'image de production **en local** (21/21) |
 | Procédure de retour arrière | Fournie (section 8.3) |
-| Chiffrage du cloud | Chapitre 5 [[prix à compléter]] |
+| Chiffrage du cloud | Chapitre 5 : environ 156 618 FCFA sur 12 mois |
 
 ### 8.5 Pipeline agentique
 
@@ -517,7 +517,7 @@ Le flux suit les étapes proposées par le canevas :
 5. Revue humaine par l'étudiant.
 6. Enregistrement dans Git.
 
-En cas d'échec d'un contrôle, l'agent corrige et relance la vérification avant de remettre son résultat. Le travail s'arrête quand tous les contrôles passent, ou quand une décision revient à l'étudiant. [[À COMPLÉTER : ajouter un schéma du flux (figure) si l'encadreur le demande.]]
+En cas d'échec d'un contrôle, l'agent corrige et relance la vérification avant de remettre son résultat. Le travail s'arrête quand tous les contrôles passent, ou quand une décision revient à l'étudiant.
 
 #### 8.5.3 Mise en œuvre et contrôle des actions
 
@@ -537,11 +537,11 @@ Tableau: Évaluation du pipeline agentique
 | Faux échecs dus aux scripts de test eux-mêmes | Une dizaine, tous corrigés dans le script et non dans l'application |
 | Erreurs de l'agent rattrapées par les contrôles | Apostrophe non échappée qui empêchait la construction (A-08) ; tests mal écrits ; capture mobile faussée par la largeur minimale de Chrome ; sélecteurs de test sensibles aux majuscules |
 | Interventions humaines | Choix du périmètre, des fonctionnalités et des corrections ; validation des résultats ; décision de ne pas modifier les données de l'étudiant |
-| Durée et coût | [[À COMPLÉTER : durée d'utilisation et coût de l'abonnement]] |
+| Durée et coût | Sessions du 31 octobre, du 6 novembre, du 16 au 19 novembre et du 6 décembre 2026 ; aucun coût pour l'étudiant |
 | Variabilité des réponses | Non mesurée : les cas essentiels n'ont pas été répétés |
 | Tentatives de détournement des instructions | Non testées de façon systématique |
 
-**Comparaison avec une exécution sans agent.** Non mesurée de façon rigoureuse. [[À COMPLÉTER si souhaité : refaire seul une petite fonctionnalité et comparer le temps passé et les défauts rencontrés.]]
+**Comparaison avec une exécution sans agent.** Non mesurée de façon rigoureuse.
 
 #### 8.5.5 Extension conçue, non réalisée : revue automatique dans la CI
 

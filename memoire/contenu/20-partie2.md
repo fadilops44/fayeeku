@@ -28,7 +28,7 @@ Ce choix se justifie par trois raisons :
 Le canevas demande de distinguer deux choses :
 
 - **Le mode de gestion du projet** : la démarche itérative et incrémentale décrite ci-dessus, qui organise le travail dans le temps.
-- **La méthode de collecte et d'analyse des données** : la manière dont les besoins ont été recueillis et analysés (section 2.1). Elle combine [[À COMPLÉTER : entretiens / questionnaire / observation]], l'analyse documentaire de l'API Wave et l'expérimentation sur le prototype. Les besoins recueillis ont été traduits en exigences priorisées (MoSCoW) avec des critères mesurables, puis reliés aux tests.
+- **La méthode de collecte et d'analyse des données** : la manière dont les besoins ont été recueillis et analysés (section 2.1). Elle combine l'observation et les échanges informels avec un vendeur d'abonnements IPTV, l'analyse documentaire de l'API Wave et l'expérimentation sur le prototype. Les besoins recueillis ont été traduits en exigences priorisées (MoSCoW) avec des critères mesurables, puis reliés aux tests.
 
 ### 3.3 Rôles et découpage des tâches
 
@@ -45,7 +45,7 @@ Tableau: Découpage du projet en lots de travail
 
 ### 3.4 Planification prévue et réalisée
 
-[[À COMPLÉTER : planning prévu au démarrage du projet (dates ou semaines par lot), validé avec l'encadreur.]]
+**Planning prévu.** Aucun planning daté n'a été établi au démarrage. Le travail a été organisé par tâches dans Trello (à faire, en cours, terminé), avec deux échéances fixées par l'école : la prélecture puis le dépôt final. L'absence de planning daté est une faiblesse de pilotage : elle rend les écarts difficiles à mesurer. Elle est retenue comme enseignement pour les projets suivants.
 
 Le tableau ci-dessous présente le planning **réalisé**, reconstitué à partir de l'historique Git et du journal d'usage de l'IA.
 
@@ -59,12 +59,12 @@ Tableau: Planning réalisé
 | 6 novembre 2026 | Serveur, base de données, paiements et relances ; branchement de l'interface | L3, L4 | Commits `551770b`, `031b907` |
 | 6 novembre 2026 | Tests automatisés, image Docker, pipeline CI/CD, UML, sauvegardes, documentation | L5, L6 | Commits `0883ed9`, `b3fbb05` |
 | 6 novembre 2026 | Pagination, révocation de session, espèces, reçus, versements, annulation | L4, L5 | Commits `829bcb1` à `1447bf6` |
-| [[À COMPLÉTER]] | Recueil des besoins auprès des utilisateurs | L2 | [[preuve : comptes rendus anonymisés]] |
-| 16 – 27 novembre 2026 | Rédaction du mémoire, version de prélecture | L7 | Dépôt du 27 novembre |
-| 27 novembre – 11 décembre 2026 | Corrections après prélecture, compléments, dépôt final | L7 | Annexe D (suivi des retours) |
+| Début 2026, puis après la réalisation | Échanges avec le vendeur IPTV : constat de départ, puis présentation de Fayeeku | L2 | Section 2.1 |
+| 16 novembre – 6 décembre 2026 | Rédaction du mémoire, page de garde au modèle de l'école, sources et chiffrage | L7 | Version de prélecture |
+| Décembre 2026 | Corrections après prélecture, dépôt final | L7 | Annexe D (suivi des retours) |
 | 16 – 28 décembre 2026 | Soutenance | L7 | — |
 
-**Écart principal.** L'essentiel du développement a été réalisé sur une période très courte, grâce à l'assistance d'un agent d'IA (section 8.5). Ce rythme n'aurait pas été possible sans cet outil. En contrepartie, l'étudiant doit consacrer le temps restant à **comprendre, vérifier et pouvoir expliquer** l'ensemble du code produit, comme l'exige le canevas. [[À COMPLÉTER : écarts entre le planning prévu et le planning réalisé, et leurs causes.]]
+**Écart principal.** L'essentiel du développement a été réalisé sur une période très courte, grâce à l'assistance d'un agent d'IA (section 8.5). Ce rythme n'aurait pas été possible sans cet outil. En contrepartie, l'étudiant doit consacrer le temps restant à **comprendre, vérifier et pouvoir expliquer** l'ensemble du code produit, comme l'exige le canevas. Faute de planning daté au départ, l'écart ne peut pas être mesuré en jours. Deux écarts sont toutefois nets : le recueil des besoins s'est limité à un seul cas, et la prélecture a été préparée plus tard que la date initialement annoncée (27 novembre 2026).
 
 ### 3.5 Outils de suivi et gestion des versions
 
@@ -92,7 +92,7 @@ Tableau: Registre des risques du projet
 | Contenus inventés (chiffres, témoignages) | Avérée dans le prototype | Élevé | Exigence ENF-HON-01, retrait des contenus | Traité |
 | Délai trop court | Moyenne | Élevé | Priorisation MoSCoW ; perspectives explicites | Fonctionnalités secondaires reportées |
 | Perte de données ou de code | Faible | Élevé | Git, sauvegarde du projet avant modification, scripts de sauvegarde et de restauration testés | Traité |
-| Panne de la démonstration le jour de la soutenance | Moyenne | Élevé | Scénario répété, données de démo réinitialisables, captures datées, vidéo de secours | Vidéo de secours [[à réaliser]] |
+| Panne de la démonstration le jour de la soutenance | Moyenne | Élevé | Scénario répété, données de démo réinitialisables, captures datées, vidéo de secours | Vidéo de secours à enregistrer avant la soutenance |
 | Dépendances vulnérables | Moyenne | Moyen | Audit automatique, blocage des failles critiques dans le pipeline | Une faille « élevée » acceptée et documentée (chapitre 4) |
 
 ### 3.7 Jalons, écarts et validations
@@ -102,13 +102,13 @@ Tableau: Jalons du projet
 |---|---|---|
 | Prototype fonctionnel (serveur, paiements simulés, relances) | 6 novembre 2026 | Atteint |
 | Fonctionnalités terrain (espèces, reçus, versements, annulation) | 6 novembre 2026 | Atteint |
-| Recueil des besoins | [[date]] | [[À COMPLÉTER]] |
-| Dépôt pour prélecture | 27 novembre 2026 | [[en cours]] |
-| Publication du dépôt et première exécution du pipeline | [[date]] | Non atteint à ce jour |
-| Mise en ligne de la démonstration | [[date]] | Non atteint à ce jour |
+| Recueil des besoins | Début 2026 | Partiel : un seul cas (vendeur IPTV) |
+| Dépôt pour prélecture | Annoncé pour le 27 novembre 2026 | Envoi en décembre 2026 |
+| Publication du dépôt et première exécution du pipeline | Avant la soutenance | Non atteint à ce jour |
+| Mise en ligne de la démonstration | Avant la soutenance | Non atteint à ce jour |
 | Dépôt final | 11 décembre 2026 | À venir |
 
-[[À COMPLÉTER : validations avec l'encadreur — date de chaque échange, point validé ou remarque reçue. Les remarques de prélecture seront consignées en annexe D.]]
+**Validations.** Aucun échange formel n'a eu lieu avec l'encadreur avant la prélecture. La prélecture constitue donc la première validation : ses remarques seront consignées, avec la correction apportée, en annexe D.
 
 ## Chapitre 4 — Conception fonctionnelle et technique du système
 
@@ -338,12 +338,12 @@ Tableau: Choix techniques, versions et alternatives
 Tableau: Hypothèses de chiffrage
 | Hypothèse | Valeur retenue |
 |---|---|
-| Monnaie | Franc CFA (XOF). Les prix en euros sont convertis à la parité fixe 1 € = 655,957 FCFA ; les prix en dollars au taux du jour de l'estimation [[taux et date à indiquer]] |
-| Date de l'estimation | [[À COMPLÉTER]] |
+| Monnaie | Franc CFA (XOF). Les prix en euros sont convertis à la parité fixe 1 € = 655,957 FCFA ; les prix en dollars au taux de référence de la BCE du 4 décembre 2026, 1 € = 1,0801 $ |
+| Date de l'estimation | 6 décembre 2026 (prix hors taxes relevés ce jour-là) |
 | Période de fonctionnement chiffrée | 12 mois après la mise en service |
 | Équipe | Un développeur (l'étudiant) |
-| Charge de travail | [[À COMPLÉTER : nombre de jours par lot, reconstitué à partir du planning (chapitre 3)]] |
-| Valorisation du travail | [[À DÉCIDER avec l'encadreur : valoriser ou non le temps de l'étudiant ; si oui, citer la grille de coût journalier utilisée]] |
+| Charge de travail | Non chiffrée en jours : pas de planning daté (section 3.4) et temps de l'étudiant non valorisé |
+| Valorisation du travail | Non valorisée : projet personnel ; seules les dépenses réelles et les coûts d'exploitation sont comptés |
 
 Le chiffrage distingue :
 
@@ -361,44 +361,45 @@ Tableau: Dépenses engagées pour le prototype
 | Logiciels et bibliothèques | 0 FCFA | Tous libres (licences open source) |
 | Hébergement | 0 FCFA | Exécution locale uniquement |
 | Paiements Wave | 0 FCFA | Mode simulation, pas de compte marchand |
-| Outils d'IA | [[À COMPLÉTER : abonnements réellement payés pendant le projet (Google AI Studio, Claude), montant et période]] | Si payants |
-| Matériel | 0 FCFA | Ordinateur personnel existant [[ou valorisation de l'amortissement si retenue]] |
-| **Total engagé** | [[À COMPLÉTER]] | |
+| Outils d'IA | 0 FCFA | Aucun abonnement payé par l'étudiant (accès gratuits ou offerts) |
+| Matériel | 0 FCFA | Ordinateur personnel existant, non amorti |
+| **Total engagé** | **0 FCFA** | |
 
 ### 5.3 Coût initial
 
-[[À COMPLÉTER : relever chaque prix sur le site du fournisseur, noter la date de consultation et citer la source en webographie. Le canevas interdit de référencer une source non consultée.]]
+Les prix ci-dessous ont été relevés sur le site de chaque fournisseur le 6 décembre 2026 (voir la webographie). Le temps de l'étudiant n'étant pas valorisé, le coût initial se réduit à l'enregistrement du nom de domaine.
 
-Tableau: Coût initial de mise en service (à compléter)
+Tableau: Coût initial de mise en service
 | Poste | Base de calcul | Quantité | Unité | Coût unitaire | Sous-total | Source du prix |
 |---|---|---|---|---|---|---|
-| Ressources humaines — développement | Rôle × jours | [[ ]] | jour | [[ ]] | [[ ]] | [[grille]] |
-| Ressources humaines — conception, tests, documentation | Rôle × jours | [[ ]] | jour | [[ ]] | [[ ]] | [[grille]] |
-| Nom de domaine | 1 domaine | 1 | an | [[ ]] | [[ ]] | [[bureau d'enregistrement]] |
-| Mise en place du serveur | Heures d'installation | [[ ]] | heure | [[ ]] | [[ ]] | [[ ]] |
-| **Total coût initial** | | | | | [[ ]] | |
+| Conception, développement, tests, documentation | Temps de l'étudiant | — | jour | Non valorisé | 0 FCFA | Choix du projet (section 5.1) |
+| Nom de domaine en .com (première année) | 1 domaine | 1 | an | 10,46 $ ≈ 6 352 FCFA | 6 352 FCFA | Tarifs du registraire Cloudflare, relevés par cfdomainpricing.com |
+| Installation du serveur | Temps de l'étudiant | — | heure | Non valorisé | 0 FCFA | Section 8.3 |
+| **Total coût initial** | | | | | **6 352 FCFA** | |
 
 ### 5.4 Coût de fonctionnement sur douze mois
 
-Le dimensionnement retenu pour la production initiale est celui de l'architecture cible du chapitre 8 : un serveur virtuel de 2 processeurs virtuels, 4 Go de mémoire et 80 Go de disque. Les mesures du chapitre 7 montrent que le prototype est loin de saturer une telle machine. Cela reste à confirmer sous une charge réelle.
+Le dimensionnement retenu est celui de l'architecture cible du chapitre 8 : un serveur virtuel de 2 processeurs virtuels, 4 Go de mémoire et 80 Go de disque. L'offre **Hetzner CPX22** correspond exactement à ce dimensionnement (2 vCPU AMD, 4 Go, 80 Go NVMe, 20 To de trafic) : 16,99 € HT par mois dans la région d'Helsinki. Le jour de la consultation, le site l'indiquait « momentanément indisponible » ; le prix est donc à confirmer au moment de la commande. Les mesures du chapitre 7 montrent que le prototype est loin de saturer une telle machine. Cela reste à confirmer sous une charge réelle.
 
-Tableau: Coût de fonctionnement sur 12 mois (à compléter)
+Tableau: Coût de fonctionnement sur 12 mois
 | Poste | Base de calcul | Quantité | Unité | Coût unitaire | Sous-total | Source du prix |
 |---|---|---|---|---|---|---|
-| Serveur virtuel (2 vCPU, 4 Go, 80 Go) | Abonnement mensuel | 12 | mois | [[ ]] | [[ ]] | [[fournisseur choisi]] |
-| Stockage des sauvegardes hors serveur | Go × mois | [[ ]] | Go/mois | [[ ]] | [[ ]] | [[ ]] |
-| Nom de domaine (renouvellement) | 1 domaine | 1 | an | [[ ]] | [[ ]] | [[ ]] |
-| Certificat HTTPS | Let's Encrypt | 1 | — | 0 | 0 | [[letsencrypt.org, date de consultation]] |
-| GitHub (dépôt, Actions, registre d'images) | Offre gratuite si le quota suffit | 12 | mois | [[ ]] | [[ ]] | [[github.com/pricing]] |
-| API Gemini (facultatif) | Appels × prix par jeton | [[ ]] | appel | [[ ]] | [[ ]] | [[ai.google.dev/pricing]] |
-| Maintenance et aléas | Provision en % du coût initial | [[ ]] | % | [[ ]] | [[ ]] | Hypothèse justifiée |
-| **Total fonctionnement sur 12 mois** | | | | | [[ ]] | |
+| Serveur virtuel Hetzner CPX22 (2 vCPU, 4 Go, 80 Go) | Abonnement mensuel | 12 | mois | 16,99 € ≈ 11 145 FCFA | 133 737 FCFA | hetzner.com/cloud/regular-performance |
+| Sauvegardes automatiques hors serveur (7 copies quotidiennes) | Option mensuelle | 12 | mois | À partir de 1,098 € ≈ 720 FCFA | 8 643 FCFA | hetzner.com (prix minimal affiché) |
+| Nom de domaine (renouvellement) | 1 domaine | 0 | an | 10,46 $ | 0 FCFA | Première année comptée dans le coût initial |
+| Certificat HTTPS | Let's Encrypt | 1 | — | 0 | 0 FCFA | letsencrypt.org : certificats gratuits |
+| GitHub (dépôt, Actions, registre d'images) | Offre gratuite : 2 000 minutes d'Actions par mois, 500 Mo de stockage de paquets | 12 | mois | 0 | 0 FCFA | github.com/pricing |
+| API Gemini (facultative) | Non activée dans le chiffrage de base | 0 | appel | — | 0 FCFA | Voir le paragraphe ci-dessous |
+| Imprévus | 10 % des postes précédents | 1 | — | — | 14 238 FCFA | Hypothèse de prudence |
+| **Total fonctionnement sur 12 mois** | | | | | **156 618 FCFA** | soit environ 13 052 FCFA par mois |
 
-**Coût de l'IA.** Le canevas demande d'intégrer au chiffrage le coût du pipeline agentique. [[À COMPLÉTER : coût des outils d'IA utilisés pendant le développement (abonnement, durée) et coût prévisionnel de l'analyse Gemini en production.]]
+Tous les prix sont hors taxes. Les montants en euros sont convertis à la parité fixe (1 € = 655,957 FCFA) ; le prix du domaine, en dollars, au taux de la BCE du 4 décembre 2026 (1 € = 1,0801 $). Les frais Wave payés par les marchands sur leurs encaissements ne figurent pas dans ce tableau : ils ne sont pas à la charge de Fayeeku.
+
+**Coût de l'IA.** Le canevas demande d'intégrer au chiffrage le coût du pipeline agentique. Pendant le développement, ce coût a été nul pour l'étudiant : les outils d'IA utilisés (Google AI Studio, Claude Code) n'ont fait l'objet d'aucun abonnement payé par lui. En production, l'analyse du tableau de bord par Gemini est facultative et désactivée sans clé (EF-13). Le modèle utilisé par le code, Gemini 2.5 Flash, n'apparaissait plus sur la page de tarifs de Google consultée le 6 décembre 2026 : ce poste est donc laissé à zéro, et le modèle devra être mis à jour avant toute activation.
 
 ### 5.5 Viabilité et modèle de revenus
 
-Le site de présentation de Fayeeku affiche trois formules mensuelles : 4 900, 12 900 et 24 900 FCFA, plus une commission de 1,5 % par encaissement. [[À VÉRIFIER : ces tarifs viennent du prototype ; confirmer qu'ils sont bien les tarifs retenus, et expliquer comment ils ont été fixés.]]
+Le site de présentation de Fayeeku affiche trois formules mensuelles : 4 900, 12 900 et 24 900 FCFA, plus une commission de 1,5 % par encaissement. Ces tarifs, apparus dans le prototype, ont été **retenus par l'étudiant** : la formule Basic (4 900 FCFA) vise les indépendants et les petits coachs, Pro (12 900 FCFA) les structures moyennes, Business (24 900 FCFA) les structures plus complexes. Ils restent à confronter aux marchands lors de l'enquête prévue.
 
 **Point d'attention.** Dans l'architecture retenue, l'argent va directement sur le compte du marchand. Fayeeku ne peut donc pas prélever lui-même sa commission de 1,5 %. Deux options existent :
 
@@ -407,4 +408,10 @@ Le site de présentation de Fayeeku affiche trois formules mensuelles : 4 900, 1
 
 La « commission théorique » affichée dans la console d'administration est un calcul indicatif, limité aux paiements Wave et Orange Money. Ce n'est pas un revenu encaissé.
 
-[[À COMPLÉTER : seuil de rentabilité — nombre de marchands abonnés nécessaire pour couvrir le coût de fonctionnement du tableau précédent.]]
+**Seuil de rentabilité.** Le coût de fonctionnement est d'environ 13 052 FCFA par mois (156 618 FCFA sur douze mois). Il est couvert par :
+
+- **3 abonnés à la formule Basic** (3 × 4 900 = 14 700 FCFA par mois) ;
+- ou **2 abonnés Pro** (25 800 FCFA par mois) ;
+- ou **1 abonné Business** (24 900 FCFA par mois).
+
+Ce seuil très bas s'explique par deux choix : le temps de l'étudiant n'est pas valorisé, et la commission de 1,5 % n'est pas comptée, puisqu'elle ne peut pas être prélevée automatiquement. Il ne tient pas compte de l'acquisition des clients ni du support, qui deviendraient les premiers postes de coût à mesure que le nombre de marchands augmente.

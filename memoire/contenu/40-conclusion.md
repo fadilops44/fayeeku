@@ -16,7 +16,7 @@ Tableau: Bilan des objectifs spécifiques
 | OS-1 Membres, plans et échéances automatiques | Échéances exactes, y compris en fin de mois ; aucune en double (T-11, T-23) | Atteint |
 | OS-2 Lien de paiement et enregistrement sûr | Paiement de bout en bout réussi avec le simulateur ; notifications signées, appliquées une seule fois (T-13, T-16) | Atteint en démonstration ; **paiement Wave réel non testé** |
 | OS-3 Rappels et gestion des impayés | Rappels préparés une seule fois ; suspension après relance ; réactivation (T-18, T-21) | Atteint |
-| OS-4 Situations du terrain | Espèces, reçus vérifiables, versements partiels, annulation tracée (T-41 à T-53) | Atteint [[à confirmer par le recueil des besoins]] |
+| OS-4 Situations du terrain | Espèces, reçus vérifiables, versements partiels, annulation tracée (T-41 à T-53) | Atteint techniquement ; besoin non encore confirmé par un utilisateur |
 | OS-5 Sécurité, tests, déploiement | Exigences de sécurité vérifiées ; p95 de 122 ms ; restauration réussie ; image de production fonctionnelle en local | Partiellement atteint : pipeline CI/CD non exécuté, pas de mise en ligne |
 
 **Écarts.** Trois écarts séparent le résultat obtenu du résultat attendu :
@@ -29,7 +29,7 @@ Ces écarts tiennent à des dépendances externes et au délai. Ils ne remettent
 
 **Limites.**
 
-- Les besoins n'ont été validés que par [[À COMPLÉTER : nombre et type de structures interrogées]].
+- Les besoins n'ont été validés qu'auprès d'un seul utilisateur, un vendeur d'abonnements IPTV ; aucune école, salle de sport ou association n'a encore été interrogée.
 - La performance a été mesurée sur un petit volume de données.
 - Aucun audit de sécurité indépendant n'a été mené.
 - Une grande partie du code a été produite avec l'assistance d'un agent d'IA. Cela a permis d'aller beaucoup plus loin dans le délai imparti, mais impose un effort important d'appropriation, que la soutenance devra démontrer.

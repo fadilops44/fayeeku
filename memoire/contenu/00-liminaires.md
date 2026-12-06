@@ -16,7 +16,7 @@ L'École Supérieure Professionnelle (ESP) 221, connue sous le nom d'École 221,
 
 Sa pédagogie associe enseignement magistral et pédagogie active fondée sur l'approche par compétences (École 221, site officiel, consulté le 19 novembre 2026).
 
-Le 29 avril 2026, l'Autorité nationale d'assurance qualité de l'enseignement supérieur, de la recherche et de l'innovation (ANAQ-Sup) a donné un avis favorable à l'habilitation de l'ESP 221 à délivrer plusieurs licences, dont la Licence en Génie logiciel. La décision d'habilitation relève du ministère de l'Enseignement supérieur, de la Recherche et de l'Innovation (avis n° 000549/MESRI/ANAQ-SUP/SE/DIPriv/nmf). [[À COMPLÉTER si souhaité : année de création de l'école — non indiquée sur le site.]]
+Le 29 avril 2026, l'Autorité nationale d'assurance qualité de l'enseignement supérieur, de la recherche et de l'innovation (ANAQ-Sup) a donné un avis favorable à l'habilitation de l'ESP 221 à délivrer plusieurs licences, dont la Licence en Génie logiciel. La décision d'habilitation relève du ministère de l'Enseignement supérieur, de la Recherche et de l'Innovation (avis n° 000549/MESRI/ANAQ-SUP/SE/DIPriv/nmf).
 
 Le cycle de Licence se termine par un mémoire de fin de formation. Ce mémoire doit montrer que l'étudiant sait formuler un problème, mobiliser ses connaissances, concevoir une solution informatique et en évaluer les résultats.
 

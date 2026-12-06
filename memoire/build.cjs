@@ -18,6 +18,8 @@ const {
   AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak,
   PageNumber, PageOrientation, Paragraph, SequentialIdentifier, ShadingType, Table, TableCell, TableOfContents,
   TableRow, TableBorders, TabStopType, TextRun, VerticalAlign, WidthType, NumberFormat, HighlightColor, SectionType,
+  PageBorderDisplay, PageBorderOffsetFrom, PageBorderZOrder, UnderlineType, TextWrappingType,
+  HorizontalPositionRelativeFrom, HorizontalPositionAlign, VerticalPositionRelativeFrom,
 } = require('docx');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -251,39 +253,77 @@ function pageSize(landscape) {
 
 const sections = [];
 
-// 1. Page de garde (sans numéro)
+// 1. Page de garde (sans numéro), sur le modèle fourni par l'école :
+//    cadre de page bordeaux, drapeau, ministère, écusson, thème dans un parchemin.
 const garde = JSON.parse(fs.readFileSync(path.join(__dirname, 'garde.json'), 'utf8'));
-// Logo de l'école, centré, 240 px de large
-function logoParagraph(rel) {
+const BORDEAUX = garde.couleur || 'A82D55';
+const G = 'Times New Roman';
+function imagePara(rel, width, spacing = { before: 60, after: 60 }) {
   const file = path.join(ROOT, rel);
   const { w, h } = pngSize(file);
   return new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { before: 240, after: 240 },
-    children: [new ImageRun({ type: 'png', data: fs.readFileSync(file), transformation: { width: 240, height: Math.round((240 * h) / w) } })],
+    alignment: AlignmentType.CENTER, spacing,
+    children: [new ImageRun({ type: 'png', data: fs.readFileSync(file), transformation: { width, height: Math.round((width * h) / w) } })],
   });
 }
-const center = (text, size, extra = {}) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 120, line: 276 }, children: runs(text, { size, font: HEAD_FONT, ...extra }) });
+const center = (text, size, extra = {}, spacing = { before: 0, after: 80 }) => new Paragraph({
+  alignment: AlignmentType.CENTER, spacing: { line: 260, ...spacing }, children: runs(text, { size, font: G, ...extra }),
+});
+// Parchemin : image flottante derrière le texte du thème
+const cadreFile = path.join(ROOT, garde.cadre);
+const cadreDim = pngSize(cadreFile);
+const CADRE_W = 600;
+const cadreH = Math.round((CADRE_W * cadreDim.h) / cadreDim.w);
+const EMU = 9525; // 1 px = 9525 EMU
+const parchemin = new ImageRun({
+  type: 'png', data: fs.readFileSync(cadreFile),
+  transformation: { width: CADRE_W, height: cadreH },
+  floating: {
+    horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, align: HorizontalPositionAlign.CENTER },
+    verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: -14 * EMU },
+    behindDocument: true, allowOverlap: true, lockAnchor: true,
+    wrap: { type: TextWrappingType.NONE },
+  },
+});
+const dansCadre = { left: 1100, right: 1100 };
+const ligneGarde = (l, j, k) => new Paragraph({
+  alignment: AlignmentType.LEFT, spacing: { after: 60 },
+  indent: k === 0 ? { left: 200 } : { left: 900 },
+  children: j === 0
+    ? [new TextRun({ text: l, font: G, size: 24, bold: true, underline: { type: UnderlineType.SINGLE } })]
+    : runs(l, { font: G, size: j === 1 ? 24 : 20, bold: j === 1 || undefined, italics: j > 1 || undefined }),
+});
 sections.push({
-  properties: { page: { size: pageSize(false), margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
+  properties: {
+    page: {
+      size: pageSize(false),
+      margin: { top: 1134, bottom: 1134, left: MARGIN, right: MARGIN },
+      borders: {
+        pageBorders: { display: PageBorderDisplay.ALL_PAGES, offsetFrom: PageBorderOffsetFrom.PAGE, zOrder: PageBorderZOrder.FRONT },
+        pageBorderTop: { style: BorderStyle.DOUBLE, size: 6, color: BORDEAUX, space: 24 },
+        pageBorderBottom: { style: BorderStyle.DOUBLE, size: 6, color: BORDEAUX, space: 24 },
+        pageBorderLeft: { style: BorderStyle.DOUBLE, size: 6, color: BORDEAUX, space: 24 },
+        pageBorderRight: { style: BorderStyle.DOUBLE, size: 6, color: BORDEAUX, space: 24 },
+      },
+    },
+  },
   children: [
-    center(garde.republique, 20),
-    ...(garde.universite ? [center(garde.universite, 22, { bold: true })] : []),
-    ...(garde.logoImage ? [logoParagraph(garde.logoImage)] : []),
-    center(garde.ecole, 26, { bold: true, color: ACCENT }),
-    ...(garde.logo ? [center(garde.logo, 18, { color: '7A8594' })] : []),
-    new Paragraph({ spacing: { before: 600 }, children: [] }),
-    center(garde.diplome, 24, { bold: true }),
-    center(garde.specialite, 22),
-    new Paragraph({ spacing: { before: 400 }, children: [] }),
+    center(garde.republique, 24, { bold: true }, { before: 120, after: 80 }),
+    imagePara(garde.drapeau, 110, { before: 40, after: 60 }),
+    center(garde.devise, 22, { bold: true, italics: true }, { before: 0, after: 160 }),
+    ...garde.ministere.map((l, i) => center(l, 22, { bold: true }, { before: 0, after: i === garde.ministere.length - 1 ? 160 : 0 })),
+    center(garde.ecole, 24, { bold: true }),
+    imagePara(garde.logoImage, 120, { before: 60, after: 120 }),
+    center(garde.diplome, 26, { bold: true }, { before: 0, after: 20 }),
+    center(garde.specialite, 24, { bold: true }, { before: 0, after: 300 }),
     new Paragraph({
-      alignment: AlignmentType.CENTER,
-      border: { top: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 12 }, bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 12 } },
-      spacing: { before: 200, after: 200, line: 320 },
-      children: runs(garde.titre, { size: 34, bold: true, font: HEAD_FONT, color: ACCENT }),
+      alignment: AlignmentType.CENTER, indent: dansCadre, spacing: { before: 120, after: 100 },
+      children: [parchemin, new TextRun({ text: 'Thème :', font: G, size: 26, bold: true, underline: { type: UnderlineType.SINGLE } })],
     }),
-    center(garde.soustitre, 24, { italics: true }),
-    new Paragraph({ spacing: { before: 700 }, children: [] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, indent: dansCadre, spacing: { after: 80, line: 300 }, children: runs(garde.titre, { font: G, size: 28, bold: true }) }),
+    new Paragraph({ alignment: AlignmentType.CENTER, indent: dansCadre, spacing: { after: 0, line: 276 }, children: runs(garde.soustitre, { font: G, size: 24, italics: true }) }),
+    new Paragraph({ spacing: { before: 0, after: 0 }, children: [] }),
+    new Paragraph({ spacing: { before: 760, after: 0 }, children: [] }),
     new Table({
       width: { size: CONTENT_W, type: WidthType.DXA },
       columnWidths: [CONTENT_W / 2, CONTENT_W / 2],
@@ -292,16 +332,12 @@ sections.push({
         children: [garde.gauche, garde.droite].map((lines, k) => new TableCell({
           width: { size: CONTENT_W / 2, type: WidthType.DXA },
           borders: TableBorders.NONE,
-          children: lines.map((l, j) => new Paragraph({
-            alignment: k === 0 ? AlignmentType.LEFT : AlignmentType.RIGHT,
-            spacing: { after: 60 },
-            children: runs(l, { size: 22, font: HEAD_FONT, bold: j === 0 || undefined }),
-          })),
+          children: lines.map((l, j) => ligneGarde(l, j, k)),
         })),
       })],
     }),
-    new Paragraph({ spacing: { before: 900 }, children: [] }),
-    center(garde.annee, 22, { bold: true }),
+    new Paragraph({ spacing: { before: 700 }, children: [] }),
+    center(garde.annee, 26, { bold: true }),
   ],
 });
 
