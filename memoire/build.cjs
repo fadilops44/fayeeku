@@ -94,6 +94,8 @@ function figure(rel, title, landscape) {
 
 // ---------- Tableaux ----------
 
+// En-têtes de tableaux au bordeaux de la charte de l'école (même couleur que le cadre de la page de garde)
+const ROUGE_TABLEAU = 'A82D55';
 const border = { style: BorderStyle.SINGLE, size: 4, color: '9AA5B1' };
 const borders = { top: border, bottom: border, left: border, right: border };
 
@@ -122,11 +124,11 @@ function table(rows, landscape) {
         width: { size: w, type: WidthType.DXA },
         borders,
         verticalAlign: VerticalAlign.CENTER,
-        shading: i === 0 ? { fill: 'DCE3EC', type: ShadingType.CLEAR, color: 'auto' } : undefined,
+        shading: i === 0 ? { fill: ROUGE_TABLEAU, type: ShadingType.CLEAR, color: 'auto' } : undefined,
         margins: { top: 50, bottom: 50, left: 80, right: 80 },
         children: [new Paragraph({
           spacing: { before: 0, after: 0, line: 240 },
-          children: runs(r[c] ?? '', { size, bold: i === 0 || undefined, font: FONT }),
+          children: runs(r[c] ?? '', { size, bold: i === 0 || undefined, color: i === 0 ? 'FFFFFF' : undefined, font: FONT }),
         })],
       })),
     })),
