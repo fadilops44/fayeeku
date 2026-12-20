@@ -64,17 +64,17 @@ Les annexes sont numérotées par une lettre et appelées dans le texte.
 Je déclare avoir utilisé les outils suivants :
 
 - **Google AI Studio (Gemini)**, en février et mars 2026, pour générer le prototype initial de l'interface ;
-- **Claude Code (modèle Claude Opus 5.5, Anthropic)**, du 31 octobre au 6 décembre 2026, pour l'analyse du prototype, la correction de défauts, l'écriture du serveur, des tests, de la configuration de déploiement, des diagrammes, de la documentation technique et d'une première version de la rédaction de ce mémoire.
+- **Claude Code (modèle Claude Opus 5.5, Anthropic)**, du 31 octobre au 20 décembre 2026, pour l'analyse du prototype, la correction de défauts, l'écriture du serveur, des tests, de la configuration de déploiement, des diagrammes, de la documentation technique, d'une première version de la rédaction de ce mémoire, de la vidéo de présentation et des corrections demandées par la prélecture.
 
 Les parties concernées sont : le code du serveur, des tests et de la configuration de déploiement ; les corrections de l'interface ; la documentation technique du dossier `docs/` et les diagrammes UML ; une première version de tous les chapitres et annexes de ce mémoire, la page de garde, la recherche des sources et des prix (chapitres 1 et 5). Les remerciements, la dédicace et les acquis de la conclusion ont été mis en forme à ma demande, à partir de mes indications (mon encadreur et coach depuis l'Orange Digital Center, ma mère). La mise en forme des sections 2.1 et 2.2 a été faite à partir des informations que j'ai fournies sur le cas du vendeur IPTV ; aucun résultat n'y a été ajouté par l'IA.
 
-J'ai effectué les vérifications suivantes : choix et validation des fonctionnalités proposées ; essais de l'application dans le navigateur ; présentation de l'application au vendeur IPTV ; relecture du mémoire et corrections (par exemple l'ajout des consultants parmi les structures visées) ; vérification des informations sur l'école et sur mon encadreur.
+J'ai effectué les vérifications suivantes : choix et validation des fonctionnalités proposées ; choix de conception pour les réserves de la prélecture (notamment la règle de suspension) ; essais de l'application dans le navigateur ; présentation de l'application au vendeur IPTV ; relecture du mémoire et corrections (par exemple l'ajout des consultants parmi les structures visées) ; vérification des informations sur l'école et sur mon encadreur.
 
-Les limites constatées sont : des contenus inventés et quatre défauts bloquants dans le prototype de Google AI Studio, retirés ou corrigés ; des erreurs de l'agent (apostrophe non échappée, tests mal écrits) détectées par les contrôles automatiques et corrigées ; des sources secondaires contradictoires sur Orange Money, non retenues.
+Les limites constatées sont : des contenus inventés et quatre défauts bloquants dans le prototype de Google AI Studio, retirés ou corrigés ; des erreurs de l'agent (apostrophe non échappée, tests mal écrits, script Word qui a agi sur un autre de mes documents sans en modifier le contenu, prix minimal des sauvegardes retenu à tort) détectées et corrigées ; deux défauts de concurrence trouvés par les tests ajoutés après la prélecture ; des sources secondaires contradictoires sur Orange Money, non retenues.
 
 J'assume la responsabilité du contenu remis et je peux expliquer les méthodes, choix et résultats présentés. Les usages ont été réalisés dans le respect des consignes applicables de l'établissement et de l'encadreur.
 
-**Date :** …………………………………
+**Fait à Dakar, le** 23 décembre 2026
 
 **Nom et signature :** Serigne Fallou SECK …………………………………
 
@@ -83,10 +83,6 @@ J'assume la responsabilité du contenu remis et je peux expliquer les méthodes,
 
 Tableau: Journal synthétique des usages de l'IA
 {journal}
-| 16 nov. 2026 — Claude Code | Première version de la rédaction du mémoire à partir de la documentation du projet ; passages manquants signalés en surligné, tous complétés depuis | Relue par l'étudiant, qui a fourni ses informations (nom, encadreur, école, logo, outils de suivi) et corrigé le résumé |
-| 19 nov. 2026 — Claude Code | Intégration de l'origine du projet (cas du vendeur IPTV, raconté par l'étudiant) et des informations sur l'école (site officiel, avis de l'ANAQ-Sup) | Informations fournies ou validées par l'étudiant ; avis ANAQ-Sup lu sur le document original |
-| 6 déc. 2026 — Claude Code | Mise en forme des remerciements, de la dédicace, des acquis et des contributions personnelles à partir des indications de l'étudiant | Rédigé à la demande de l'étudiant, qui en assume le contenu |
-| 6 déc. 2026 — Claude Code (recherche web) | Page de garde refaite sur le modèle de l'école ; chiffres BCEAO, comparaison des solutions, prix des fournisseurs et seuil de rentabilité ; mise en forme du recueil des besoins à partir des informations de l'étudiant | Chaque chiffre relevé sur la source officielle, avec la date de consultation ; sources inaccessibles (PayDunya) écartées plutôt que supposées ; choix (tarifs, année, absence de planning daté) confirmés par l'étudiant |
 
 **Contrôles appliqués aux productions de l'IA :**
 
@@ -106,19 +102,42 @@ Tableau: Matrice de traçabilité des exigences
 ---saut
 ## Annexe D — Suivi des retours de prélecture
 
-Cette version est celle envoyée pour la prélecture. Les remarques reçues seront consignées dans le tableau ci-dessous, avec la correction apportée, dans la version finale.
+Le rapport de prélecture, daté du 16 décembre 2026, a été reçu le 20 décembre 2026. Il formule 15 réserves : R01, R04, R05, R07 et R10 prioritaires (P1), les autres de précision (P2). Les pages citées sont celles de la présente version. Les preuves sont dans le dépôt (`docs/preuves/2026-12-20/`, inventaire dans `docs/preuves/README.md`).
 
-Tableau: Suivi des retours de prélecture
-| Retour reçu (remarque et date) | Correction apportée | Emplacement et statut |
+Tableau: Suivi des réserves de la prélecture
+| Réserve | Correction apportée | Emplacement | Preuve et statut |
+|---|---|---|---|
+| R01 (P1) Résultats reproductibles | Dépôt publié avec l'étiquette `memoire-final` ; inventaire des preuves (cas, fichier, date, commande, environnement, version) ; guide d'installation sans adresse fictive | §§ 3.5, 6.5, 7.1 ; annexe F | `docs/preuves/README.md` — {{STATUT_R01}} |
+| R02 (P2) Décomptes des tests | Trois ensembles distingués (65 cas de recette, 66 tests automatisés, 21 assertions de parcours) ; « reliée » distinguée de « vérifiée » ; EF-05 vérifiée en simulation seulement | §§ 2.6, 2.7, 7.2, 7.7 ; résumés | Traité |
+| R03 (P2) Validation du besoin | Synthèse de l'échange avec le vendeur IPTV (périodes connues, dates exactes non consignées) ; limite du cas unique maintenue ; périmètre en quatre colonnes (réalisé, écrit non testé, simulé, hors périmètre), statut exact d'EF-13 | §§ 2.1, 2.2, 2.6 | Traité ; enquête auprès des autres secteurs toujours à mener |
+| R04 (P1) Information avant suspension | Code modifié : message préparé, ouvert, envoi déclaré ; suspension seulement 24 h après une relance de retard déclarée envoyée ; garantie reformulée (envoi déclaré, pas lecture) | §§ 4.2.2, 4.2.3, 6.5 ; diagrammes d'états et de séquence | T-21, T-54 à T-56 réussis ; commit `3213a83` |
+| R05 (P1) Cas limites des versements | Règles précisées : reste sous le minimum payable, trop-perçu, doublon d'événement distinct d'un double paiement, annulation après réactivation | § 4.2.2 (RM-07 à RM-09) | T-58 à T-61 réussis |
+| R06 (P2) Reçu et données publiques | Nom réduit au prénom et à l'initiale sur la page **et** le PDF ; figure refaite (espèces fictives) ; portée de la page de vérification ; QR code depuis un second appareil documenté | § 6.4 ; annexe G | T-65 ; capture du 20 déc. |
+| R07 (P1) Résultat de T-31 | Essai refait dans des conditions contrôlées (compteur vide, une adresse) ; test d'intégration ajouté ; limites (redémarrage, adresse partagée, proxy) | §§ 7.3, 7.4 | 60 × 200 puis 10 × 429 ; journal horodaté |
+| R08 (P2) Défaillances | Tests de cycles simultanés, notification tardive, renouvellements de session simultanés, cloisonnement des messages ; deux défauts trouvés et corrigés | §§ 7.6, 7.7 | T-57, T-59, T-62 à T-64 ; A-14, A-15 |
+| R09 (P2) Restauration et risques acceptés | Comparaison du contenu (empreintes, montants, relations) ; clé de chiffrement conservée à part ; 14 jours, 7 copies et 24 h reliés ; failles restantes identifiées | §§ 4.5, 7.5, 8.3 | 19 contrôles identiques ; audit du 20 déc. |
+| R10 (P1) Livraison | Pipeline corrigé : échecs explicites, image testée avant publication, SSH vérifié et erreurs propagées ; déploiement désactivé tant qu'aucun serveur n'existe ; prérequis du serveur décrits | §§ 8.2, 8.4 ; annexe H | {{STATUT_R10}} |
+| R11 (P2) Cible d'exploitation et QR code | Préproduction et proxy (Caddy) retenus ; limite du contrôle de santé ; numéro de test avec accord ; vidéo de secours | §§ 8.1, 8.3 ; annexe G | Vidéo du 18 déc. |
+| R12 (P2) Pipeline agentique | Autorisations réelles et limites ; trace d'un cycle complet ; cas d'évaluation définis à l'avance (dont un non exécuté) ; origine des anomalies ; protocole de vérification humaine | § 8.5 | `docs/pipeline-agentique.md` ; vérifications manuelles non réalisées à la date du dépôt (tableau ci-dessous) |
+| R13 (P2) Déclaration et identifiants | Déclaration datée et signée ; modèle vérifié sur les commits ; versions relevées par commande | Annexes A et B | `versions.txt` |
+| R14 (P2) Budget | Prix des sauvegardes corrigé (20 % du serveur au lieu du prix minimal) ; nature de chaque dépense nulle ; synthèse de la première année (182 884 FCFA) ; seuil de couverture des charges : 4 abonnés Basic | Chapitre 5 | Prix revérifiés le 20 déc. |
+| R15 (P2) Sources et mise en page | « Présenté par » sur la couverture ; préambule sur une page ; diagrammes agrandis ; tableau de l'annexe E sur toute la largeur avec en-têtes répétés ; sommaire mis à jour ; références ajoutées ; rappels du canevas retirés | Ensemble du document | Traité |
+
+**Vérifications manuelles prévues pour l'étudiant, sans l'agent (R12)**
+
+Tableau: Vérifications humaines indépendantes
+| Point vérifié | Méthode | Résultat |
 |---|---|---|
-| Aucun retour reçu à la date d'envoi | — | — |
+| Calcul du reste à payer | Échéance de 25 000 FCFA, versement de 10 000 puis de 15 000 en espèces : calcul à la main, comparé à l'interface | Non réalisé à la date du dépôt |
+| Règle de suspension | Échéance le 17 à 9 h, relance de retard déclarée envoyée le 19 à 10 h : date de suspension calculée à la main avec RM-04 | Non réalisé à la date du dépôt |
+| Sortie sensible | Lecture d'un reçu public et de son PDF : prénom et initiale seulement, aucun numéro de téléphone | Non réalisé à la date du dépôt |
 
 ---paysage
 ## Annexe E — Plan de tests détaillé
 
-Tous les cas ont été exécutés le 6 novembre 2026, sauf T-37 à T-40, qui n'ont pas été exécutés. Les preuves sont dans le dossier `docs/preuves/2026-11-06/` du dépôt.
+Les cas T-01 à T-53 ont été exécutés le 6 novembre 2026, et les cas T-54 à T-65 ainsi que la reprise de T-21, T-31 et T-33 le 20 décembre 2026, sauf T-37 à T-40, qui n'ont pas été exécutés. Les preuves sont dans les dossiers `docs/preuves/2026-11-06/` et `docs/preuves/2026-12-20/` du dépôt.
 
-Tableau: Plan de tests détaillé (T-01 à T-53)
+Tableau: Plan de tests détaillé (T-01 à T-65)
 {tests}
 
 ---portrait

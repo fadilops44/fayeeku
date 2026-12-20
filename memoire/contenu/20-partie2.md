@@ -25,7 +25,7 @@ Ce choix se justifie par trois raisons :
 
 ### 3.2 Mode de gestion et méthode de collecte
 
-Le canevas demande de distinguer deux choses :
+Deux choses sont à distinguer :
 
 - **Le mode de gestion du projet** : la démarche itérative et incrémentale décrite ci-dessus, qui organise le travail dans le temps.
 - **La méthode de collecte et d'analyse des données** : la manière dont les besoins ont été recueillis et analysés (section 2.1). Elle combine l'observation et les échanges informels avec un vendeur d'abonnements IPTV, l'analyse documentaire de l'API Wave et l'expérimentation sur le prototype. Les besoins recueillis ont été traduits en exigences priorisées (MoSCoW) avec des critères mesurables, puis reliés aux tests.
@@ -60,11 +60,14 @@ Tableau: Planning réalisé
 | 6 novembre 2026 | Tests automatisés, image Docker, pipeline CI/CD, UML, sauvegardes, documentation | L5, L6 | Commits `0883ed9`, `b3fbb05` |
 | 6 novembre 2026 | Pagination, révocation de session, espèces, reçus, versements, annulation | L4, L5 | Commits `829bcb1` à `1447bf6` |
 | Début 2026, puis après la réalisation | Échanges avec le vendeur IPTV : constat de départ, puis présentation de Fayeeku | L2 | Section 2.1 |
-| 16 novembre – 6 décembre 2026 | Rédaction du mémoire, page de garde au modèle de l'école, sources et chiffrage | L7 | Version de prélecture |
-| Décembre 2026 | Corrections après prélecture, dépôt final | L7 | Annexe D (suivi des retours) |
-| 16 – 28 décembre 2026 | Soutenance | L7 | — |
+| 16 novembre – 6 décembre 2026 | Rédaction du mémoire, page de garde au modèle de l'école, sources et chiffrage | L7 | Version de prélecture (108 pages) |
+| 18 décembre 2026 | Vidéo de présentation et de secours (toutes les fonctionnalités, données fictives) | L7 | Fichier vidéo |
+| 20 décembre 2026 | Réception du rapport de prélecture (daté du 16 décembre) ; corrections du code, des tests, des preuves et du mémoire | L5, L7 | Commits `3213a83` et suivants ; annexe D |
+| 23 décembre 2026 | Dépôt de la version numérique corrigée | L7 | Consigne de l'école du 20 décembre |
+| 25 décembre 2026 | Dépôt de la version papier | L7 | Consigne de l'école du 20 décembre |
+| 26 décembre 2026 | Soutenance | L7 | Programme de l'école |
 
-**Écart principal.** L'essentiel du développement a été réalisé sur une période très courte, grâce à l'assistance d'un agent d'IA (section 8.5). Ce rythme n'aurait pas été possible sans cet outil. En contrepartie, l'étudiant doit consacrer le temps restant à **comprendre, vérifier et pouvoir expliquer** l'ensemble du code produit, comme l'exige le canevas. Faute de planning daté au départ, l'écart ne peut pas être mesuré en jours. Deux écarts sont toutefois nets : le recueil des besoins s'est limité à un seul cas, et la prélecture a été préparée plus tard que la date initialement annoncée (27 novembre 2026).
+**Écart principal.** L'essentiel du développement a été réalisé sur une période très courte, grâce à l'assistance d'un agent d'IA (section 8.5). Ce rythme n'aurait pas été possible sans cet outil. En contrepartie, l'étudiant doit consacrer le temps restant à **comprendre, vérifier et pouvoir expliquer** l'ensemble du code produit, comme l'exige le canevas. Faute de planning daté au départ, l'écart ne peut pas être mesuré en jours. Deux écarts sont toutefois nets : le recueil des besoins s'est limité à un seul cas, et la version de prélecture a été envoyée après la date initialement annoncée (27 novembre 2026). Le calendrier initial de l'école (dépôt final le 11 décembre, soutenances du 16 au 28 décembre) a ensuite été remplacé par celui communiqué le 20 décembre : version numérique le 23, version papier le 25, soutenance le 26 décembre.
 
 ### 3.5 Outils de suivi et gestion des versions
 
@@ -79,21 +82,21 @@ Pour Git, les règles suivantes ont été appliquées :
 - **Marquage des contributions de l'IA :** les commits réalisés avec l'assistance de Claude Code portent la mention `Co-Authored-By: Claude`.
 - **Commits de code et de documentation séparés**, pour faciliter la relecture.
 - **Aucun secret versionné :** le fichier `.env` est exclu par `.gitignore` ; seul un modèle sans secret (`.env.example`) est versionné.
-- **Branches :** le pipeline CI/CD est prévu pour les branches `main` (production) et `develop` (intégration). Le dépôt n'est pas encore publié sur GitHub ; il est actuellement local, sur la branche `main`.
+- **Branches :** le pipeline CI/CD est prévu pour les branches `main` (production) et `develop` (intégration). La version remise avec ce mémoire porte l'étiquette Git `memoire-final` ; l'adresse du dépôt est indiquée en annexe F.
 
 ### 3.6 Risques et mesures de réduction
 
 Tableau: Registre des risques du projet
 | Risque | Probabilité | Impact | Mesure de réduction | Situation actuelle |
 |---|---|---|---|---|
-| Pas d'accès à l'API Wave de production | Élevée | Élevé | Simulateur reproduisant exactement le format Wave ; code Wave écrit d'après la documentation officielle | Risque réalisé : paiement réel non testé (T-37) |
+| Pas d'accès à l'API Wave de production | Élevée | Élevé | Simulateur reproduisant le format des notifications décrit par Wave ; code Wave écrit d'après la documentation officielle | Risque réalisé : paiement réel non testé (T-37) |
 | Débit automatique impossible | Avérée | Élevé | Reconception : lien permanent, rappels, suspension | Traité par la conception |
-| Code produit par IA mal compris ou erroné | Moyenne | Élevé | Tests automatisés, parcours complet, relecture, journal d'IA | Défauts détectés et corrigés (registre A-01 à A-13) ; relecture par l'étudiant à poursuivre |
+| Code produit par IA mal compris ou erroné | Moyenne | Élevé | Tests automatisés, parcours complet, relecture, journal d'IA | Défauts détectés et corrigés (registre A-01 à A-17, dont deux défauts de concurrence trouvés après la prélecture) ; vérifications manuelles de l'étudiant prévues (section 8.5), non réalisées à la date du dépôt |
 | Contenus inventés (chiffres, témoignages) | Avérée dans le prototype | Élevé | Exigence ENF-HON-01, retrait des contenus | Traité |
 | Délai trop court | Moyenne | Élevé | Priorisation MoSCoW ; perspectives explicites | Fonctionnalités secondaires reportées |
 | Perte de données ou de code | Faible | Élevé | Git, sauvegarde du projet avant modification, scripts de sauvegarde et de restauration testés | Traité |
-| Panne de la démonstration le jour de la soutenance | Moyenne | Élevé | Scénario répété, données de démo réinitialisables, captures datées, vidéo de secours | Vidéo de secours à enregistrer avant la soutenance |
-| Dépendances vulnérables | Moyenne | Moyen | Audit automatique, blocage des failles critiques dans le pipeline | Une faille « élevée » acceptée et documentée (chapitre 4) |
+| Panne de la démonstration le jour de la soutenance | Moyenne | Élevé | Scénario répété, données de démo réinitialisables, captures datées, vidéo de secours | Vidéo enregistrée le 18 décembre 2026 (11 min 24) |
+| Dépendances vulnérables | Moyenne | Moyen | Audit automatique, blocage des failles critiques dans le pipeline | Failles « élevées » restantes analysées et acceptées (chapitre 4) ; `ws` corrigée le 20 décembre |
 
 ### 3.7 Jalons, écarts et validations
 
@@ -103,12 +106,13 @@ Tableau: Jalons du projet
 | Prototype fonctionnel (serveur, paiements simulés, relances) | 6 novembre 2026 | Atteint |
 | Fonctionnalités terrain (espèces, reçus, versements, annulation) | 6 novembre 2026 | Atteint |
 | Recueil des besoins | Début 2026 | Partiel : un seul cas (vendeur IPTV) |
-| Dépôt pour prélecture | Annoncé pour le 27 novembre 2026 | Envoi en décembre 2026 |
-| Publication du dépôt et première exécution du pipeline | Avant la soutenance | Non atteint à ce jour |
-| Mise en ligne de la démonstration | Avant la soutenance | Non atteint à ce jour |
-| Dépôt final | 11 décembre 2026 | À venir |
+| Dépôt pour prélecture | Annoncé pour le 27 novembre 2026 | Envoyé le 6 décembre 2026 |
+| Retour de prélecture | Rapport daté du 16 décembre 2026 | Reçu le 20 décembre ; 15 réserves traitées (annexe D) |
+| Publication du dépôt et première exécution du pipeline | Avant la soutenance | Voir section 8.3 |
+| Mise en ligne de la démonstration | Avant la soutenance | Non atteint : démonstration locale (section 8.4) |
+| Dépôt de la version corrigée | 23 décembre 2026 (numérique), 25 décembre (papier) | Version présente |
 
-**Validations.** Aucun échange formel n'a eu lieu avec l'encadreur avant la prélecture. La prélecture constitue donc la première validation : ses remarques seront consignées, avec la correction apportée, en annexe D.
+**Validations.** Aucun échange formel n'a eu lieu avec l'encadreur avant la prélecture. La prélecture a donc constitué la première validation : son rapport formule 15 réserves (R01 à R15), dont 4 prioritaires. Chacune est consignée en annexe D avec la correction apportée, la section modifiée et la preuve.
 
 ## Chapitre 4 — Conception fonctionnelle et technique du système
 
@@ -156,20 +160,21 @@ Tableau: Principales règles métier
 |---|---|
 | RM-01 Génération des échéances | Une échéance est créée 48 h avant sa date, pour permettre le rappel J-2. Une inscription n'a qu'une échéance par date. |
 | RM-02 Calendrier | La n-ième échéance est calculée depuis la date de début du plan, et non depuis l'échéance précédente. Un jour inexistant est ramené au dernier jour du mois. |
-| RM-03 Rappels | Étapes J-2, J-1, J0, J+6 h, J+1, J+2. Chaque étape n'est préparée qu'une fois. Après une interruption du service, seule la dernière étape échue est préparée : le membre ne reçoit pas six messages d'un coup. |
-| RM-04 Suspension | Une inscription est suspendue si l'échéance est impayée à partir de J+3 **et** au moins 24 h après la dernière relance. Aucun membre n'est suspendu sans avoir été prévenu. |
+| RM-03 Rappels | Étapes J-2, J-1, J0, J+6 h, J+1, J+2. Chaque étape n'est préparée qu'une fois. Après une interruption du service, seule la dernière étape échue est préparée : le membre ne reçoit pas six messages d'un coup. Fayeeku **prépare** les messages ; c'est le gérant qui les envoie depuis WhatsApp. Un message est donc « préparé », puis « ouvert dans WhatsApp », puis « envoi déclaré » quand le gérant confirme l'avoir envoyé. La réception par le membre n'est pas vérifiable. |
+| RM-04 Suspension | Une inscription est suspendue si l'échéance est impayée à partir de J+3, **et** si une relance de retard a été **déclarée envoyée** par le gérant depuis au moins 24 h. Une relance seulement préparée, ou ouverte dans WhatsApp sans confirmation, ne suffit pas. La garantie porte sur l'envoi déclaré, pas sur la lecture du message. |
 | RM-05 Réactivation | Un paiement, même tardif, règle l'impayé le plus ancien. L'inscription est réactivée quand il ne reste aucun impayé. |
 | RM-06 Pause | La reprise d'un plan mis en pause ne facture pas les périodes de la pause. |
-| RM-07 Paiement en plusieurs fois | Autorisé plan par plan. Versement d'au moins 1 000 FCFA et d'au plus le reste à payer. L'échéance est payée quand le total versé atteint le montant dû. |
-| RM-08 Espèces | Le marchand peut encaisser un montant partiel, jamais supérieur au reste à payer. L'auteur de la saisie est enregistré. |
-| RM-09 Annulation | Seul un encaissement en espèces peut être annulé, avec un motif obligatoire. Il n'est jamais supprimé ; l'échéance redevient à payer. |
+| RM-07 Paiement en plusieurs fois | Autorisé plan par plan. Versement d'au moins 1 000 FCFA et d'au plus le reste à payer ; un reste inférieur à 1 000 FCFA (par exemple 500) se paie toujours en une fois. L'échéance est payée quand le total versé atteint le montant dû. |
+| RM-08 Espèces | Le marchand peut encaisser un montant partiel, jamais supérieur au reste à payer. L'auteur de la saisie est enregistré. Si un paiement mobile commencé avant arrive après le solde en espèces, il est enregistré (l'argent a réellement été versé) et signalé comme **trop-perçu**, à rembourser par le marchand. Une même notification reçue deux fois n'est comptée qu'une fois. |
+| RM-09 Annulation | Seul un encaissement en espèces peut être annulé, avec un motif obligatoire. Il n'est jamais supprimé ; l'échéance redevient à payer. Si cet encaissement avait réactivé une inscription, celle-ci reste active, puis le cycle suivant la suspend de nouveau si les conditions de RM-04 sont toujours réunies. |
 | RM-10 Montants encaissés | Les indicateurs additionnent chaque versement réussi à sa date. Les montants en retard et à venir sont des restes à payer. |
 
 #### 4.2.3 États d'une échéance et d'une inscription
 
 Le diagramme d'états ci-dessous résume les règles RM-03 à RM-09.
 
-- Une **échéance** naît « à payer » (PENDING) et y reste tant que des rappels partent ou que des versements partiels arrivent. Elle passe à « payée » (PAID) quand le total versé atteint le montant dû, ou à « impayée » (FAILED) après la dernière relance. L'annulation d'un encaissement en espèces peut la ramener de PAID à PENDING.
+- Une **échéance** naît « à payer » (PENDING) et y reste tant que des rappels sont préparés ou que des versements partiels arrivent. Elle passe à « payée » (PAID) quand le total versé atteint le montant dû, ou à « impayée » (FAILED) selon la règle RM-04. **« Payée » n'est pas un état final** : l'annulation de l'encaissement en espèces qui la soldait la ramène à PENDING. C'est pourquoi le diagramme ne relie PAID à aucune fin.
+- Un **message de relance** est préparé (TO_SEND), ouvert dans WhatsApp (OPENED) ou déclaré envoyé (SENT).
 - Une **inscription** peut être active, en pause ou suspendue.
 
 ![Diagramme d'états de l'échéance et de l'inscription (réalisation personnelle)](docs/uml/export/06-etats.png)
@@ -224,13 +229,13 @@ Ce scénario est le plus critique du système, parce qu'il touche à l'argent.
 
 #### 4.3.3 Séquence : cycle de facturation
 
-Le cycle de facturation tourne chaque heure. Il crée les échéances des 48 heures suivantes, prépare les rappels dus et suspend les inscriptions qui remplissent la règle RM-04. Les mises à jour sont **conditionnelles** : si deux cycles se croisaient, aucune relance ne serait préparée deux fois.
+Le cycle de facturation tourne chaque heure. Il crée les échéances des 48 heures suivantes, prépare les rappels dus et suspend les inscriptions qui remplissent la règle RM-04. Les mises à jour sont **conditionnelles** : si deux cycles se croisent, aucune relance n'est préparée deux fois et une inscription n'est suspendue qu'une fois (cas vérifié par le test T-62, qui a d'abord révélé une double suspension, corrigée). Le gérant envoie ensuite les messages depuis WhatsApp et confirme l'envoi ; seule cette confirmation compte pour la règle RM-04.
 
 ![Diagramme de séquence du cycle de facturation horaire (réalisation personnelle)](docs/uml/export/05-sequence-cycle.png)
 
 #### 4.3.4 Séquence : paiement en espèces et reçu vérifiable
 
-L'encaissement en espèces réutilise la même fonction de règlement que les paiements en ligne. La ligne de l'échéance est **verrouillée** pendant la mise à jour : deux encaissements simultanés ne peuvent pas lire le même « déjà payé ». Le reçu porte un jeton aléatoire de 128 bits. Un reçu falsifié n'a pas de jeton valide : la page de vérification affiche alors « Reçu introuvable ».
+L'encaissement en espèces réutilise la même fonction de règlement que les paiements en ligne. La ligne de l'échéance est **verrouillée** pendant la mise à jour (`SELECT … FOR UPDATE`, qui bloque les autres écritures sur cette ligne jusqu'à la fin de la transaction ; PostgreSQL Global Development Group, s. d.) : deux encaissements simultanés ne peuvent pas lire le même « déjà payé » (test T-59). Le reçu porte un jeton aléatoire de 128 bits. Un reçu falsifié n'a pas de jeton valide : la page de vérification affiche alors « Reçu introuvable ».
 
 ![Diagramme de séquence du paiement en espèces et du reçu (réalisation personnelle)](docs/uml/export/09-sequence-especes.png)
 
@@ -284,7 +289,7 @@ La matrice complète, qui relie aussi chaque exigence à ses tests, figure en an
 Tableau: Risques de sécurité et mesures prévues
 | Risque | Mesure | Emplacement |
 |---|---|---|
-| Vol de mot de passe en base | Hachage bcrypt (coût 12) | `services/auth.ts` |
+| Vol de mot de passe en base | Hachage bcrypt (coût 12). L'OWASP recommande d'abord Argon2id et accepte bcrypt avec un coût d'au moins 10 (OWASP Foundation, s. d.-a) : un passage à Argon2id est une amélioration possible | `services/auth.ts` |
 | Vol de session par un script injecté | Jeton d'accès en mémoire (15 min) ; renouvellement en cookie httpOnly, SameSite=Strict, Secure en production | `services/api.ts`, `routes/auth.ts` |
 | Vol d'un jeton de renouvellement | Renouvellement à chaque usage ; réutilisation d'un jeton révoqué → toutes les sessions coupées | `services/auth.ts` |
 | Force brute | 10 échecs en 15 min par adresse IP ; 60 requêtes par minute sur la page publique | `express-rate-limit` |
@@ -339,7 +344,8 @@ Tableau: Hypothèses de chiffrage
 | Hypothèse | Valeur retenue |
 |---|---|
 | Monnaie | Franc CFA (XOF). Les prix en euros sont convertis à la parité fixe 1 € = 655,957 FCFA ; les prix en dollars au taux de référence de la BCE du 4 décembre 2026, 1 € = 1,0801 $ |
-| Date de l'estimation | 6 décembre 2026 (prix hors taxes relevés ce jour-là) |
+| Date de l'estimation | 6 décembre 2026 (prix hors taxes relevés ce jour-là) ; prix du serveur et de l'option de sauvegarde vérifiés de nouveau le 20 décembre 2026 |
+| Environnements | La préproduction tourne sur le même serveur que la production (section 8.4) : pas de coût supplémentaire |
 | Période de fonctionnement chiffrée | 12 mois après la mise en service |
 | Équipe | Un développeur (l'étudiant) |
 | Charge de travail | Non chiffrée en jours : pas de planning daté (section 3.4) et temps de l'étudiant non valorisé |
@@ -358,16 +364,17 @@ Aucun poste n'est compté deux fois : les frais Wave sur les encaissements sont 
 Tableau: Dépenses engagées pour le prototype
 | Poste | Montant | Commentaire |
 |---|---|---|
-| Logiciels et bibliothèques | 0 FCFA | Tous libres (licences open source) |
-| Hébergement | 0 FCFA | Exécution locale uniquement |
-| Paiements Wave | 0 FCFA | Mode simulation, pas de compte marchand |
-| Outils d'IA | 0 FCFA | Aucun abonnement payé par l'étudiant (accès gratuits ou offerts) |
-| Matériel | 0 FCFA | Ordinateur personnel existant, non amorti |
+| Logiciels et bibliothèques | 0 FCFA | **Dépense nulle** : licences libres (open source) |
+| Hébergement | 0 FCFA | **Dépense nulle** : exécution locale uniquement |
+| Paiements Wave | 0 FCFA | **Dépense nulle** : mode simulation, pas de compte marchand |
+| Outils d'IA | 0 FCFA | **Prestation gratuite ou offerte** : aucun paiement par l'étudiant ; cela ne veut pas dire que leur usage ne consomme aucune ressource (section 8.5) |
+| Matériel | 0 FCFA | **Bien existant, non amorti** : ordinateur personnel |
+| Temps de travail | Non chiffré | **Temps non valorisé** : projet personnel (section 5.1) |
 | **Total engagé** | **0 FCFA** | |
 
 ### 5.3 Coût initial
 
-Les prix ci-dessous ont été relevés sur le site de chaque fournisseur le 6 décembre 2026 (voir la webographie). Le temps de l'étudiant n'étant pas valorisé, le coût initial se réduit à l'enregistrement du nom de domaine.
+Les prix ci-dessous ont été relevés le 6 décembre 2026 (voir la webographie) : sur le site du fournisseur pour le serveur, les sauvegardes, GitHub et Let's Encrypt ; sur un relevé tiers des tarifs du registraire Cloudflare (cfdomainpricing.com) pour le nom de domaine. Le temps de l'étudiant n'étant pas valorisé, le coût initial se réduit à l'enregistrement du nom de domaine.
 
 Tableau: Coût initial de mise en service
 | Poste | Base de calcul | Quantité | Unité | Coût unitaire | Sous-total | Source du prix |
@@ -379,23 +386,37 @@ Tableau: Coût initial de mise en service
 
 ### 5.4 Coût de fonctionnement sur douze mois
 
-Le dimensionnement retenu est celui de l'architecture cible du chapitre 8 : un serveur virtuel de 2 processeurs virtuels, 4 Go de mémoire et 80 Go de disque. L'offre **Hetzner CPX22** correspond exactement à ce dimensionnement (2 vCPU AMD, 4 Go, 80 Go NVMe, 20 To de trafic) : 16,99 € HT par mois dans la région d'Helsinki. Le jour de la consultation, le site l'indiquait « momentanément indisponible » ; le prix est donc à confirmer au moment de la commande. Les mesures du chapitre 7 montrent que le prototype est loin de saturer une telle machine. Cela reste à confirmer sous une charge réelle.
+Le dimensionnement retenu est celui de l'architecture cible du chapitre 8 : un serveur virtuel de 2 processeurs virtuels, 4 Go de mémoire et 80 Go de disque. L'offre **Hetzner CPX22** correspond exactement à ce dimensionnement (2 vCPU AMD, 4 Go, 80 Go NVMe, 20 To de trafic) : 16,99 € HT par mois dans la région d'Helsinki. Les 6 et 20 décembre 2026, le site l'indiquait « momentanément indisponible » ; le prix est donc à confirmer au moment de la commande. Les mesures du chapitre 7 montrent que le prototype est loin de saturer une telle machine. Cela reste à confirmer sous une charge réelle.
 
 Tableau: Coût de fonctionnement sur 12 mois
 | Poste | Base de calcul | Quantité | Unité | Coût unitaire | Sous-total | Source du prix |
 |---|---|---|---|---|---|---|
 | Serveur virtuel Hetzner CPX22 (2 vCPU, 4 Go, 80 Go) | Abonnement mensuel | 12 | mois | 16,99 € ≈ 11 145 FCFA | 133 737 FCFA | hetzner.com/cloud/regular-performance |
-| Sauvegardes automatiques hors serveur (7 copies quotidiennes) | Option mensuelle | 12 | mois | À partir de 1,098 € ≈ 720 FCFA | 8 643 FCFA | hetzner.com (prix minimal affiché) |
+| Sauvegardes automatiques hors serveur (7 copies quotidiennes) | Option mensuelle, prix lié au serveur : 20 % de son prix (hypothèse, voir ci-dessous) | 12 | mois | 3,398 € ≈ 2 229 FCFA | 26 747 FCFA | hetzner.com/cloud/regular-performance |
 | Nom de domaine (renouvellement) | 1 domaine | 0 | an | 10,46 $ | 0 FCFA | Première année comptée dans le coût initial |
 | Certificat HTTPS | Let's Encrypt | 1 | — | 0 | 0 FCFA | letsencrypt.org : certificats gratuits |
 | GitHub (dépôt, Actions, registre d'images) | Offre gratuite : 2 000 minutes d'Actions par mois, 500 Mo de stockage de paquets | 12 | mois | 0 | 0 FCFA | github.com/pricing |
 | API Gemini (facultative) | Non activée dans le chiffrage de base | 0 | appel | — | 0 FCFA | Voir le paragraphe ci-dessous |
-| Imprévus | 10 % des postes précédents | 1 | — | — | 14 238 FCFA | Hypothèse de prudence |
-| **Total fonctionnement sur 12 mois** | | | | | **156 618 FCFA** | soit environ 13 052 FCFA par mois |
+| Imprévus | 10 % des postes précédents | 1 | — | — | 16 048 FCFA | Hypothèse de prudence |
+| **Total fonctionnement sur 12 mois** | | | | | **176 532 FCFA** | soit environ 14 711 FCFA par mois |
+
+**Prix des sauvegardes.** Hetzner affiche un prix « lié au serveur, à partir de 1,098 € » par mois, sans préciser le calcul. La version de prélecture retenait ce prix minimal, qui correspond en fait au plus petit serveur (1,098 € = 20 % de 5,49 €). Pour le CPX22, le chiffrage applique la même proportion : 20 % de 16,99 €, soit 3,398 €. C'est une hypothèse de prudence, à confirmer sur le bon de commande.
 
 Tous les prix sont hors taxes. Les montants en euros sont convertis à la parité fixe (1 € = 655,957 FCFA) ; le prix du domaine, en dollars, au taux de la BCE du 4 décembre 2026 (1 € = 1,0801 $). Les frais Wave payés par les marchands sur leurs encaissements ne figurent pas dans ce tableau : ils ne sont pas à la charge de Fayeeku.
 
-**Coût de l'IA.** Le canevas demande d'intégrer au chiffrage le coût du pipeline agentique. Pendant le développement, ce coût a été nul pour l'étudiant : les outils d'IA utilisés (Google AI Studio, Claude Code) n'ont fait l'objet d'aucun abonnement payé par lui. En production, l'analyse du tableau de bord par Gemini est facultative et désactivée sans clé (EF-13). Le modèle utilisé par le code, Gemini 2.5 Flash, n'apparaissait plus sur la page de tarifs de Google consultée le 6 décembre 2026 : ce poste est donc laissé à zéro, et le modèle devra être mis à jour avant toute activation.
+**Coût de l'IA.** Le coût du pipeline agentique fait partie du chiffrage. Pendant le développement, aucune dépense n'a été faite par l'étudiant : les outils d'IA utilisés (Google AI Studio, Claude Code) n'ont fait l'objet d'aucun abonnement payé par lui. En production, l'analyse du tableau de bord par Gemini est facultative et désactivée sans clé (EF-13). Le modèle utilisé par le code, Gemini 2.5 Flash, n'apparaissait plus sur la page de tarifs de Google consultée le 6 décembre 2026 : ce poste est donc laissé à zéro, et le modèle devra être mis à jour avant toute activation.
+
+### 5.4 bis Synthèse du budget
+
+Tableau: Synthèse du budget de la première année
+| Élément | Montant |
+|---|---|
+| Dépenses engagées pour le prototype | 0 FCFA |
+| Coût initial (nom de domaine, première année) | 6 352 FCFA |
+| Fonctionnement sur 12 mois (serveur, sauvegardes, imprévus) | 176 532 FCFA |
+| **Total de la première année** | **182 884 FCFA** |
+
+Ce total n'est pas un coût économique complet : il exclut le temps de l'étudiant, le support, l'acquisition des clients, les taxes et l'activation éventuelle de l'API Gemini. La version de prélecture annonçait 156 618 FCFA de fonctionnement : l'écart vient uniquement du prix des sauvegardes, corrigé ci-dessus.
 
 ### 5.5 Viabilité et modèle de revenus
 
@@ -408,10 +429,10 @@ Le site de présentation de Fayeeku affiche trois formules mensuelles : 4 900, 1
 
 La « commission théorique » affichée dans la console d'administration est un calcul indicatif, limité aux paiements Wave et Orange Money. Ce n'est pas un revenu encaissé.
 
-**Seuil de rentabilité.** Le coût de fonctionnement est d'environ 13 052 FCFA par mois (156 618 FCFA sur douze mois). Il est couvert par :
+**Seuil de couverture des charges.** Le coût de fonctionnement est d'environ 14 711 FCFA par mois (176 532 FCFA sur douze mois). Il est couvert par :
 
-- **3 abonnés à la formule Basic** (3 × 4 900 = 14 700 FCFA par mois) ;
+- **4 abonnés à la formule Basic** (4 × 4 900 = 19 600 FCFA par mois ; 3 abonnés, soit 14 700 FCFA, ne suffisent pas) ;
 - ou **2 abonnés Pro** (25 800 FCFA par mois) ;
 - ou **1 abonné Business** (24 900 FCFA par mois).
 
-Ce seuil très bas s'explique par deux choix : le temps de l'étudiant n'est pas valorisé, et la commission de 1,5 % n'est pas comptée, puisqu'elle ne peut pas être prélevée automatiquement. Il ne tient pas compte de l'acquisition des clients ni du support, qui deviendraient les premiers postes de coût à mesure que le nombre de marchands augmente.
+Ce seuil n'est pas une rentabilité : il couvre seulement les charges retenues ci-dessus. Il est très bas pour deux raisons : le temps de l'étudiant n'est pas valorisé, et la commission de 1,5 % n'est pas comptée, puisqu'elle ne peut pas être prélevée automatiquement. Il ne tient pas compte de l'acquisition des clients ni du support, qui deviendraient les premiers postes de coût à mesure que le nombre de marchands augmente.

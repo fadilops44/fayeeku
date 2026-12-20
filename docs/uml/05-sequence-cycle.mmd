@@ -18,13 +18,15 @@ sequenceDiagram
     end
     C->>D: Échéances PENDING des inscriptions actives
     loop Pour chaque échéance
-        alt J+3 passé, 6 relances parties, dernière il y a 24 h
-            C->>D: Échéance FAILED, inscription SUSPENDED,<br/>message de suspension, notification, audit
+        alt J+3 passé, 6 étapes préparées, relance de retard déclarée envoyée il y a 24 h
+            C->>D: Mise à jour conditionnelle : échéance FAILED si encore PENDING<br/>(une seule suspension si deux cycles se croisent)
+            C->>D: Inscription SUSPENDED, message de suspension, notification, audit
         else Étape de relance due (J-2, J-1, J0, J+6h, J+1, J+2)
             C->>D: Mise à jour conditionnelle de l'étape<br/>(aucun doublon si deux cycles se croisent)
             C->>D: Message préparé + lien wa.me
         end
     end
     C->>D: Notification « N relances prêtes » par marchand
-    G->>WA: Clique « Envoyer » (message prérempli)
-    WA->>M: Rappel avec lien de paiement
+    G->>WA: « Envoyer sur WhatsApp » (message prérempli) → message OPENED
+    WA->>M: Rappel avec lien de paiement (réception non vérifiable)
+    G->>D: « J'ai envoyé le message » → message SENT,<br/>date d'envoi déclaré sur l'échéance (relances de retard)

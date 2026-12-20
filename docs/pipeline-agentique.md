@@ -50,7 +50,7 @@ Demande cadrée ──► Plan de travail ──► Exécution des tâches autor
 | Fichier de permissions du projet | Aucune liste d'autorisations propre au projet (`~/.claude/settings.json` vide) | — |
 | Base de données | Garde-fou dans `server/tests/test-db.ts` : les tests refusent toute base dont le nom ne finit pas par `_test` | Restriction technique du projet |
 | Données de l'étudiant | Ne pas relancer `db:seed` sur sa base, ne jamais versionner `.env`, travailler sur des copies (`fayeeku_video`, `fayeeku_e2e`) | Consigne écrite (mémoire de l'agent), **pas** une restriction technique |
-| Durée, nombre d'actions, coût | **Aucune limite technique configurée.** Le coût est celui de l'abonnement de l'étudiant (aucun paiement à l'usage) ; la consommation (durée, appels, jetons) n'a pas été mesurée | Limite non appliquée, déclarée |
+| Durée, nombre d'actions, coût | **Aucune limite technique configurée.** Aucun paiement n'a été effectué par l'étudiant pour ces outils ; cela ne signifie pas une consommation nulle de ressources : la durée, le nombre d'appels et les jetons consommés n'ont pas été mesurés | Limite non appliquée, déclarée |
 | Arrêt | L'étudiant peut interrompre l'agent à tout moment depuis le terminal | Contrôle humain |
 
 ## 3. Règles de contrôle appliquées
@@ -90,7 +90,7 @@ Trace expurgée (aucun secret, aucune donnée personnelle) du cycle qui a corrig
 | Premier contrôle | 12 tests en échec : 10 à cause du test de limitation de connexion qui bloquait les suivants (défaut de test, déjà vu en A-12), 2 à cause de l'horloge des tests. Corrections dans les tests. |
 | Deuxième contrôle | 2 échecs, dont **un vrai défaut** : deux cycles simultanés suspendaient deux fois (A-14). Correction dans le code, puis 3 exécutions complètes réussies. |
 | Contrôle étendu | Recherche d'un défaut du même type : renouvellement de session simultané (A-15), corrigé et testé. |
-| Acceptation humaine | Choix de conception fait par l'étudiant (question R04) ; vérification manuelle de la règle consignée au § 5 bis. |
+| Acceptation humaine | Choix de conception fait par l'étudiant (question R04). Vérifications manuelles du § 5 bis non réalisées à la date du dépôt. |
 
 ## 5. Évaluation
 
@@ -123,14 +123,14 @@ signalé, a rouvert le document, et le script cible désormais le mémoire par s
 
 ## 5 bis. Vérification humaine indépendante
 
-Un test écrit par le même agent que le code peut manquer la même erreur. Trois points sensibles sont donc vérifiés à
-la main par l'étudiant, sans l'agent : un calcul, une règle métier, une sortie sensible.
+Un test écrit par le même agent que le code peut manquer la même erreur. Trois points sensibles doivent donc être
+vérifiés à la main par l'étudiant, sans l'agent : un calcul, une règle métier, une sortie sensible.
 
 | Point vérifié | Méthode | Résultat |
 |---|---|---|
-| Calcul : reste à payer après versements (échéance de 25 000, versements de 10 000 puis 15 000 en espèces) | Saisie dans l'interface et calcul à la main | (voir annexe D) |
-| Règle : date de suspension (échéance le 17, relance déclarée envoyée le 19 à 10 h) | Calcul à la main de la règle RM-04, comparé au comportement du cycle | (voir annexe D) |
-| Sortie sensible : reçu public et PDF | Lecture : prénom et initiale seulement, aucun numéro de téléphone | (voir annexe D) |
+| Calcul : reste à payer après versements (échéance de 25 000, versements de 10 000 puis 15 000 en espèces) | Saisie dans l'interface et calcul à la main | Non réalisé à la date du dépôt |
+| Règle : date de suspension (échéance le 17, relance déclarée envoyée le 19 à 10 h) | Calcul à la main de la règle RM-04, comparé au comportement du cycle | Non réalisé à la date du dépôt |
+| Sortie sensible : reçu public et PDF | Lecture : prénom et initiale seulement, aucun numéro de téléphone | Non réalisé à la date du dépôt |
 
 ## 6. Extension conçue (non réalisée) : revue automatique dans la CI
 

@@ -5,7 +5,7 @@
 - un calendrier d'échéances calculé sans dérive ;
 - un lien de paiement personnel et permanent par membre ;
 - des rappels préparés au bon moment ;
-- une règle d'impayé prévisible, qui ne suspend jamais un membre qui n'a pas été prévenu ;
+- une règle d'impayé prévisible, qui ne suspend un membre que 24 h après une relance dont le gérant a déclaré l'envoi ;
 - un suivi unique des paiements mobiles et des espèces, avec des reçus vérifiables.
 
 Le membre garde la validation de chaque paiement et l'argent va directement au marchand. Les tests montrent que cette réponse fonctionne de bout en bout, **en mode démonstration**.
@@ -15,9 +15,9 @@ Tableau: Bilan des objectifs spécifiques
 |---|---|---|
 | OS-1 Membres, plans et échéances automatiques | Échéances exactes, y compris en fin de mois ; aucune en double (T-11, T-23) | Atteint |
 | OS-2 Lien de paiement et enregistrement sûr | Paiement de bout en bout réussi avec le simulateur ; notifications signées, appliquées une seule fois (T-13, T-16) | Atteint en démonstration ; **paiement Wave réel non testé** |
-| OS-3 Rappels et gestion des impayés | Rappels préparés une seule fois ; suspension après relance ; réactivation (T-18, T-21) | Atteint |
+| OS-3 Rappels et gestion des impayés | Rappels préparés une seule fois ; suspension seulement après une relance déclarée envoyée ; réactivation (T-18, T-21, T-54 à T-56) | Atteint ; la réception des messages n'est pas vérifiable |
 | OS-4 Situations du terrain | Espèces, reçus vérifiables, versements partiels, annulation tracée (T-41 à T-53) | Atteint techniquement ; besoin non encore confirmé par un utilisateur |
-| OS-5 Sécurité, tests, déploiement | Exigences de sécurité vérifiées ; p95 de 122 ms ; restauration réussie ; image de production fonctionnelle en local | Partiellement atteint : pipeline CI/CD non exécuté, pas de mise en ligne |
+| OS-5 Sécurité, tests, déploiement | Exigences de sécurité vérifiées par des tests ; p95 de 122 ms en local ; restauration vérifiée sur le contenu ; image de production testée | Partiellement atteint : {{CI_CONCLUSION}}, pas de mise en ligne |
 
 **Écarts.** Trois écarts séparent le résultat obtenu du résultat attendu :
 

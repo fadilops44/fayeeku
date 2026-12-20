@@ -26,13 +26,13 @@ Tableau: Objectifs spécifiques et critères d'évaluation
 |---|---|---|---|
 | OS-1 | Permettre au marchand de définir ses membres et ses plans de paiement, et générer automatiquement les échéances | Échéances créées à la bonne date, sans doublon, y compris en fin de mois | EF-02, EF-03, EF-08 |
 | OS-2 | Donner à chaque membre un lien de paiement personnel, utilisable sans compte, et enregistrer le paiement de façon sûre | Paiement de bout en bout réussi ; notification de paiement signée et appliquée une seule fois | EF-04 à EF-06, ENF-SEC-03 |
-| OS-3 | Préparer les rappels au bon moment et gérer les impayés | Rappels J-2 à J+2 préparés une seule fois ; suspension jamais sans relance préalable ; réactivation après paiement | EF-07, EF-08 |
+| OS-3 | Préparer les rappels au bon moment et gérer les impayés | Rappels J-2 à J+2 préparés une seule fois ; suspension jamais sans relance de retard déclarée envoyée depuis 24 h ; réactivation après paiement | EF-07, EF-08 |
 | OS-4 | Couvrir les situations réelles du terrain : espèces, paiement en plusieurs fois, preuve de paiement | Encaissement en espèces, reçu vérifiable, versements partiels, annulation tracée | EF-14 à EF-17 |
 | OS-5 | Offrir une solution sûre, testée et déployable | Exigences de sécurité vérifiées par des tests ; p95 < 200 ms ; restauration réussie ; image Docker fonctionnelle | ENF-SEC-01 à 05, ENF-PERF-01, ENF-DISPO-01 |
 
 **Périmètre.** Le travail couvre l'espace du marchand, la page de paiement du membre, la console d'administration de la plateforme, le serveur, la base de données, les tâches automatiques, les tests et la préparation au déploiement. Il ne couvre pas l'envoi automatique de messages par l'API WhatsApp Business, la vérification d'identité des marchands (KYC) ni la facturation de Fayeeku à ses propres clients. Ces points sont présentés en perspectives.
 
-**Résultats attendus et résultats obtenus.** Le résultat attendu était une application utilisable par un marchand réel, avec de vrais paiements Wave. Le résultat obtenu est une application complète et testée dont les paiements fonctionnent en **mode démonstration**. Ce mode repose sur un simulateur qui reproduit exactement le format des notifications Wave. Le code de l'intégration Wave réelle est écrit d'après la documentation officielle, mais il n'a pas pu être testé faute de compte marchand. Cet écart est signalé à chaque fois qu'il est pertinent.
+**Résultats attendus et résultats obtenus.** Le résultat attendu était une application utilisable par un marchand réel, avec de vrais paiements Wave. Le résultat obtenu est une application complète et testée dont les paiements fonctionnent en **mode démonstration**. Ce mode repose sur un simulateur qui reproduit le format des notifications décrit dans la documentation Wave ; la conformité au service réel n'est pas vérifiée. Le code de l'intégration Wave réelle est écrit d'après la documentation officielle, mais il n'a pas pu être testé faute de compte marchand. Cet écart est signalé à chaque fois qu'il est pertinent.
 
 **Démarche.** Le projet a suivi une démarche itérative en quatre temps :
 

@@ -19,6 +19,12 @@
 | 6 nov. 2026 — Claude Code | Fonctionnalités proposées par l'IA et **choisies par l'étudiant** : paiement en espèces, reçu PDF vérifiable par QR code, paiement en plusieurs fois (EF-14 à EF-16) | 48/48 tests (8 nouveaux), parcours dans Chrome sans erreur JavaScript, PDF contrôlé visuellement |
 | 6 nov. 2026 — Claude Code | Corrections demandées par l'étudiant après analyse des limites : versements comptés à leur date (anomalie A-13), annulation d'un encaissement en espèces (EF-17) | 51/51 tests (3 nouveaux), vérification dans Chrome sur une copie de test, PDF contrôlé visuellement |
 | 6 nov. 2026 — Claude Code | Rédaction de la documentation technique (`docs/`) | Reprise lors de la rédaction du mémoire : chiffres recoupés avec les preuves datées et les sources officielles |
+| 16 nov. 2026 — Claude Code | Première version de la rédaction du mémoire à partir de la documentation du projet ; passages manquants signalés en surligné, tous complétés depuis | Relue par l'étudiant, qui a fourni ses informations (nom, encadreur, école, logo, outils de suivi) et corrigé le résumé |
+| 19 nov. 2026 — Claude Code | Intégration de l'origine du projet (cas du vendeur IPTV, raconté par l'étudiant) et des informations sur l'école (site officiel, avis de l'ANAQ-Sup) | Informations fournies ou validées par l'étudiant ; avis ANAQ-Sup lu sur le document original |
+| 6 déc. 2026 — Claude Code | Mise en forme des remerciements, de la dédicace, des acquis et des contributions personnelles à partir des indications de l'étudiant | Rédigé à la demande de l'étudiant, qui en assume le contenu |
+| 6 déc. 2026 — Claude Code (recherche web) | Page de garde refaite sur le modèle de l'école ; chiffres BCEAO, comparaison des solutions, prix des fournisseurs et seuil de rentabilité ; mise en forme du recueil des besoins à partir des informations de l'étudiant | Chaque chiffre relevé sur la source officielle, avec la date de consultation ; sources inaccessibles (PayDunya) écartées plutôt que supposées ; choix (tarifs, année, absence de planning daté) confirmés par l'étudiant |
+| 18 déc. 2026 — Claude Code | Vidéo de présentation de toutes les fonctionnalités, filmée sur une base de démonstration séparée | Vidéo visionnée ; données fictives seulement ; base temporaire supprimée ensuite |
+| 20 déc. 2026 — Claude Code | Corrections demandées par la prélecture : envoi déclaré des relances avant suspension (R04), cas limites des versements (R05), T-31 contrôlé (R07), tests de concurrence (R08), restauration vérifiée (R09), pipeline CI/CD corrigé (R10), preuves et inventaire (R01) — commits `3213a83`, `b141253`, `03d0b97` | 66/66 tests, 3 exécutions ; parcours 21/21 ; 2 vrais défauts trouvés (A-14, A-15) et corrigés ; choix de conception (R04) fait par l'étudiant |
 
 ## 2. Contrôles effectués sur les productions de l'IA
 
@@ -36,20 +42,6 @@
 - L'intégration Wave réelle est écrite d'après la documentation mais n'a pas été testée sans compte marchand.
 - Le recueil des besoins (entretiens, questionnaires) n'a **pas** été produit par l'IA et ne doit pas l'être.
 
-## 4. Déclaration relative à l'usage de l'IA (modèle du canevas, à adapter)
+## 4. Déclaration relative à l'usage de l'IA
 
-**Projet :** Fayeeku — plateforme d'encaissements récurrents par Wave et Orange Money
-
-**Étudiant :** [nom et prénom]
-
-Je déclare avoir utilisé les outils suivants : Google AI Studio (Gemini), [dates exactes], pour générer le
-prototype initial de l'interface ; Claude Code (modèle Claude Opus 5.5, Anthropic), du 31 octobre au
-[date] 2026, pour l'analyse du prototype, la correction de défauts, l'écriture du serveur, des tests, de la
-configuration de déploiement, des diagrammes et de la documentation technique. Les parties concernées sont
-[chapitres, annexes, fichiers]. J'ai effectué les vérifications suivantes : [relecture du code, exécution des
-tests, consultation de la documentation Wave, …]. Les limites constatées sont [limites et corrections].
-
-J'assume la responsabilité du contenu remis et je peux expliquer les méthodes, choix et résultats présentés.
-Les usages ont été réalisés dans le respect des consignes applicables de l'établissement et de l'encadreur.
-
-**Date :** [date] **Nom et signature :** [à compléter]
+La déclaration complète, datée et signée par l'étudiant, figure en annexe A du mémoire.

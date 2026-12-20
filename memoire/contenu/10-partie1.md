@@ -147,7 +147,15 @@ Tableau: Exigences confrontées au recueil
 | EF-06 (paiement enregistré), EF-09 (tableau de bord), EF-10 (historique), EF-15 (reçu vérifiable) | Confirmées par le besoin de traçabilité |
 | EF-14 (espèces), EF-16 (paiement en plusieurs fois), EF-17 (annulation) | Issues de l'analyse des situations du terrain ; non confirmées par un utilisateur à ce stade |
 
-Après sa réalisation, Fayeeku a été présenté au vendeur IPTV : le parcours complet, de la création d'un plan de paiement au rappel envoyé au client, correspond aux deux besoins qu'il avait exprimés. Cette présentation n'a pas donné lieu à un compte rendu écrit ; une enquête structurée reste nécessaire pour mesurer l'intérêt des autres secteurs.
+Tableau: Synthèse des échanges avec le vendeur IPTV (participant anonymisé)
+| Élément | Ce qui est établi | Ce qui ne l'est pas |
+|---|---|---|
+| Premier échange (constat de départ) | Avant le début du prototype, en février 2026 | Date exacte : non consignée |
+| Besoins exprimés | Relancer chaque client à temps ; garder une trace fiable de qui a payé, quand et comment | Nombre exact de clients, outils et durée de son suivi actuel : non relevés |
+| Présentation de Fayeeku | Après la réalisation, entre le 6 novembre et le 6 décembre 2026 : parcours complet, de la création d'un plan au rappel envoyé au client | Date exacte et compte rendu écrit : non consignés |
+| Retour du participant | Le parcours correspond aux deux besoins qu'il avait exprimés | Intention d'utiliser le service, prix acceptable : non demandés |
+
+Cette synthèse a été établie après coup, à partir des souvenirs de l'étudiant : aucun compte rendu écrit n'a été fait au moment des échanges, et les dates exactes ne sont pas connues. Elle ne vaut que pour ce cas : elle confirme EF-03, EF-07, EF-08 et le besoin de traçabilité pour un vendeur d'abonnements, sans rien établir pour les écoles, centres de formation, salles de sport et associations. Pour ces secteurs, le guide d'entretien de l'annexe I reste un **protocole**, pas un résultat.
 
 ### 2.3 Utilisateurs et cas d'usage
 
@@ -216,10 +224,10 @@ L'exigence ENF-HON-01 est inhabituelle dans une spécification. Elle a été ajo
 ### 2.6 Périmètre retenu pour le prototype
 
 Tableau: Périmètre du prototype
-| Inclus et opérationnel | Simulé | Hors périmètre (perspectives) |
-|---|---|---|
-| EF-01 à EF-12 et EF-14 à EF-17 ; code de l'intégration Wave Checkout | Paiements en mode démonstration (simulateur au format Wave) ; Orange Money ; analyse IA (EF-13, non testée faute de clé) | Envoi WhatsApp automatique (API WhatsApp Business) ; vérification d'identité des marchands ; plusieurs utilisateurs par marchand ; facturation de Fayeeku à ses clients ; remboursements |
+| Réalisé et vérifié par des tests | Écrit mais non testé | Simulé | Hors périmètre (perspectives) |
+|---|---|---|---|
+| EF-01 à EF-04 et EF-06 à EF-12 ; EF-14 à EF-17 ; EF-05 **en simulation** | Paiement Wave réel (code conforme à la documentation, sans compte marchand) ; analyse IA du tableau de bord (EF-13, sans clé de test) | Paiements en mode démonstration (simulateur au format Wave) ; Orange Money | Envoi WhatsApp automatique (API WhatsApp Business) ; vérification d'identité des marchands ; plusieurs utilisateurs par marchand ; facturation de Fayeeku à ses clients ; remboursements |
 
 ### 2.7 Lien entre exigences et tests
 
-Chaque exigence est vérifiée par au moins un cas de test du chapitre 7. La matrice de traçabilité complète figure en annexe C : elle relie chaque exigence au composant qui la réalise, puis au test qui la vérifie. Quatre cas de test n'ont pas pu être exécutés. Ils sont présentés comme tels et ne sont jamais comptés comme réussis.
+Chaque exigence est **reliée** à au moins un cas de test du chapitre 7 ; elle n'est dite **vérifiée** que si ce cas a été exécuté et réussi. La matrice de traçabilité complète figure en annexe C : elle relie chaque exigence au composant qui la réalise, puis aux cas de test. Quatre cas n'ont pas pu être exécutés (T-37 à T-40) : ils sont présentés comme tels et ne sont jamais comptés comme réussis. Ainsi, EF-05 est vérifiée en simulation seulement, et EF-13 n'est pas vérifiée.

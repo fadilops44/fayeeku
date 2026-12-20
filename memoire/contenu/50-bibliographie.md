@@ -25,3 +25,16 @@ Les références suivent le style APA (7ᵉ édition). Seuls les documents réel
 - PayTech. (s. d.). *PayTech — solution de paiement en ligne* [Site officiel, tarifs et FAQ]. https://paytech.sn/ — consulté le 6 décembre 2026.
 - Stripe. (s. d.). *Stripe Billing*. https://stripe.com/billing ; *Billing pricing*. https://stripe.com/billing/pricing ; *Stripe global availability*. https://stripe.com/global — consultés le 6 décembre 2026.
 - Wave. (s. d.). *Wave Business*. https://www.wave.com/fr/business/ — consulté le 6 décembre 2026.
+
+**Sécurité, bibliothèques et outils (références ajoutées après la prélecture, consultées le 20 décembre 2026)**
+
+- Anthropic. (s. d.-a). *Claude Code overview* [Documentation en ligne]. https://code.claude.com/docs/en/overview — présentation de l'outil agentique utilisé : lecture du code, modification de fichiers, exécution de commandes.
+- Anthropic. (s. d.-b). *Settings files and precedence* [Documentation en ligne]. https://code.claude.com/docs/en/settings — règles d'autorisation (autoriser, demander, refuser) et modes d'autorisation.
+- Docker. (s. d.). *Dockerfile reference — HEALTHCHECK* [Documentation en ligne]. https://docs.docker.com/reference/dockerfile/#healthcheck — un conteneur devient « unhealthy » après plusieurs contrôles en échec ; la documentation n'indique pas de redémarrage automatique dans ce cas.
+- Express. (s. d.). *Express behind proxies* [Documentation en ligne]. https://expressjs.com/en/guide/behind-proxies.html — réglage `trust proxy` et risque de falsification de l'en-tête `X-Forwarded-For` sans proxy de confiance.
+- express-rate-limit. (s. d.). *Configuration* [Documentation en ligne]. https://express-rate-limit.mintlify.app/reference/configuration — paramètres `windowMs`, `limit` et `skipSuccessfulRequests`.
+- GitHub. (s. d.). *Managing environments for deployment* [Documentation en ligne]. https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment — personnes d'approbation exigées avant un déploiement.
+- OWASP Foundation. (s. d.-a). *Password Storage Cheat Sheet*. https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html — bcrypt y est présenté comme acceptable pour les systèmes existants, avec un facteur de coût d'au moins 10 ; Argon2id est recommandé en premier choix.
+- OWASP Foundation. (s. d.-b). *Session Management Cheat Sheet*. https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html — attributs `Secure`, `HttpOnly` et `SameSite` des cookies de session.
+- PostgreSQL Global Development Group. (s. d.). *PostgreSQL 16 documentation — 13.3. Explicit Locking*. https://www.postgresql.org/docs/16/explicit-locking.html — verrou de ligne `SELECT … FOR UPDATE`, maintenu jusqu'à la fin de la transaction.
+

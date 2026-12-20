@@ -51,6 +51,8 @@ classDiagram
         +DateTime dueAt
         +InvoiceStatus status
         +Int reminderStep
+        +DateTime lastReminderAt
+        +DateTime lastReminderSentAt
         +DateTime paidAt
     }
     class Transaction {
@@ -77,6 +79,8 @@ classDiagram
         +String body
         +String waLink
         +MessageStatus status
+        +DateTime openedAt
+        +DateTime sentAt
     }
     class Notification {
         +String type

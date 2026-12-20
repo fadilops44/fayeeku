@@ -7,11 +7,22 @@ stateDiagram-v2
         [*] --> PENDING : créée par le cycle (48 h avant)
         PENDING --> PENDING : relance J-2 … J+2,<br/>ou versement partiel (amountPaid augmente)
         PENDING --> PAID : total versé ≥ montant<br/>(Wave, Orange Money ou espèces)
-        PENDING --> FAILED : J+3 et 24 h après la dernière relance
+        PENDING --> FAILED : J+3, relances préparées,<br/>24 h après une relance de retard<br/>déclarée envoyée par le gérant
         FAILED --> FAILED : versement partiel tardif
         FAILED --> PAID : solde réglé (lien ou espèces)
         PAID --> PENDING : encaissement en espèces annulé<br/>(saisie erronée, motif obligatoire)
-        PAID --> [*]
+        note right of PAID
+            Pas d'état final :
+            une échéance payée redevient
+            « à payer » si l'encaissement
+            en espèces qui la soldait est annulé
+        end note
+    }
+    state "Message de relance" as R {
+        [*] --> TO_SEND : préparé par le cycle
+        TO_SEND --> OPENED : ouvert dans WhatsApp
+        OPENED --> SENT : « J'ai envoyé le message »<br/>(envoi déclaré, réception non vérifiable)
+        TO_SEND --> SENT : envoi déclaré directement
     }
     state "Inscription" as I {
         [*] --> ACTIVE
