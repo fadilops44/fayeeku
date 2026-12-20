@@ -1,3 +1,4 @@
+import { publicName } from '../../src/routes/receipts';
 import { describe, expect, it } from 'vitest';
 import { decryptSecret, encryptSecret } from '../../src/lib/crypto';
 import { computeSignature, signPayload, verifySignature } from '../../src/payments/signature';
@@ -69,5 +70,13 @@ describe('Liens WhatsApp (EF-07)', () => {
 
   it('encode le message dans le lien', () => {
     expect(waLink('77 000 01 01', 'Bonjour & merci')).toBe('https://wa.me/221770000101?text=Bonjour%20%26%20merci');
+  });
+});
+
+describe('Nom affiché sur le reçu public et le PDF (R06, EF-15)', () => {
+  it('prénom et initiale du dernier nom seulement', () => {
+    expect(publicName('Mariama Cissé')).toBe('Mariama C.');
+    expect(publicName('Ndèye Fatou  Diop')).toBe('Ndèye D.');
+    expect(publicName('Awa')).toBe('Awa');
   });
 });

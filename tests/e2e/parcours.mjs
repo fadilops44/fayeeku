@@ -48,11 +48,22 @@ async function connect(wsUrl) {
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
     if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description?.split('\n')[0] ?? msg.params.exceptionDetails.text);
   });
-  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  // Chaque commande a un délai : une page en cours de chargement ne doit jamais bloquer le parcours
+  const send = (method, params = {}, ms = 15000) => new Promise((r, j) => {
+    const i = ++id;
+    const t = setTimeout(() => { pending.delete(i); j(new Error(`délai dépassé (${method})`)); }, ms);
+    pending.set(i, (m) => { clearTimeout(t); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   await send('Runtime.enable');
   await send('Page.enable');
   const ev = async (expr) => {
-    const res = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    let res;
+    // Pendant un changement de page, l'évaluation peut rester sans réponse : on réessaie
+    for (let k = 0; ; k++) {
+      try { res = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); break; }
+      catch (e) { if (k === 2) throw e; await sleep(1000); }
+    }
     if (res.result?.exceptionDetails) throw new Error(res.result.exceptionDetails.exception?.description ?? 'erreur JS');
     return res.result?.result?.value;
   };

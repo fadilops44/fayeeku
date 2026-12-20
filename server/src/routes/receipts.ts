@@ -45,11 +45,16 @@ async function loadReceipt(token: string) {
   };
 }
 
-// Prénom et initiale seulement sur la page publique ; le nom complet figure sur le PDF du membre
+// Prénom et initiale du nom : la page du QR code et le PDF sont accessibles à quiconque a le lien,
+// ils n'affichent donc jamais le nom complet (ni le téléphone)
+export const publicName = (name: string) => {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return rest.length ? `${first} ${rest[rest.length - 1].charAt(0)}.` : first;
+};
+
 receiptsRouter.get('/:token', async (req, res) => {
   const r = await loadReceipt(req.params.token);
-  const [first, ...rest] = r.customerName.split(' ');
-  res.json({ ...r, customerName: rest.length ? `${first} ${rest[rest.length - 1].charAt(0)}.` : first });
+  res.json({ ...r, customerName: publicName(r.customerName) });
 });
 
 // Espaces ordinaires : les polices standard du PDF n'ont pas l'espace fine du format français
@@ -93,7 +98,7 @@ receiptsRouter.get('/:token/pdf', async (req, res) => {
   }
 
   const rows: [string, string][] = [
-    ['Reçu de', r.customerName],
+    ['Reçu de', publicName(r.customerName)],
     ['Motif', r.planTitle],
     ['Échéance', `${r.invoice.reference} du ${date(r.invoice.dueAt)}`],
     ['Mode de paiement', r.channelLabel],

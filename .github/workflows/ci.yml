@@ -2,8 +2,11 @@
 #
 #  1. qualite   : types, tests unitaires et d'intégration (PostgreSQL réel), construction, audit
 #  2. e2e       : application démarrée + parcours complet dans Chrome
-#  3. image     : construction de l'image Docker, publiée sur GHCR (branche main uniquement)
-#  4. deploiement : livraison continue avec validation humaine (environnement « production »)
+#  3. image     : construction de l'image Docker, démarrage de CETTE image et parcours complet
+#                 contre elle, puis publication sur GHCR (branche main uniquement)
+#  4. deploiement : livraison avec validation humaine (environnement « production »).
+#                 Désactivé tant que la variable de dépôt DEPLOY_ENABLED ne vaut pas « true » :
+#                 aucun serveur de production n'existe encore (voir docs/deploiement.md).
 #
 # Un échec à n'importe quelle étape bloque les suivantes.
 
@@ -93,7 +96,8 @@ jobs:
       - name: Démarrage de l'application
         run: |
           npm run dev > app.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3010/api/health && break; sleep 1; done
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3010/api/health && exit 0; sleep 1; done
+          echo "::error::L'application n'a pas répondu en 60 s"; cat app.log; exit 1
       - name: Parcours complet dans Chrome
         run: node --env-file=.env tests/e2e/parcours.mjs e2e-captures
         env:
@@ -108,36 +112,102 @@ jobs:
             app.log
 
   image:
-    name: Image Docker
+    name: Image Docker testée puis publiée
     needs: [qualite, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fayeeku
+          POSTGRES_PASSWORD: fayeeku_ci
+          POSTGRES_DB: fayeeku
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fayeeku" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
       - name: Construction de l'image
-        run: docker build -t ghcr.io/${{ github.repository }}:${{ github.sha }} .
-      - name: Publication sur GHCR (main uniquement)
+        run: docker build -t "${IMAGE,,}" .
+      - name: Configuration de test (secrets générés pour ce job)
+        run: |
+          cp .env.example .env
+          sed -i "s|^DATABASE_URL=.*|DATABASE_URL=postgresql://fayeeku:fayeeku_ci@127.0.0.1:5432/fayeeku|" .env
+          sed -i "s|^REDIS_URL=.*|REDIS_URL=|" .env
+          sed -i "s|^APP_URL=.*|APP_URL=http://127.0.0.1:4100|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')|" .env
+          sed -i "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr -d '\n')|" .env
+          sed -i "s|^SIMULATOR_WEBHOOK_SECRET=.*|SIMULATOR_WEBHOOK_SECRET=sim_$(openssl rand -hex 24)|" .env
+      - name: Démarrage de l'image construite (elle applique elle-même les migrations)
+        run: |
+          docker run -d --name fayeeku_app --network host --env-file .env -e NODE_ENV=production -e API_PORT=4100 "${IMAGE,,}"
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:4100/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:4100/api/health || { echo "::error::L'image n'a pas démarré"; docker logs fayeeku_app; exit 1; }
+      - name: Données de démonstration
+        run: npm ci && npm run db:seed
+      - name: Parcours complet contre l'image
+        run: node --env-file=.env tests/e2e/parcours.mjs image-captures
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4100
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Captures et journal de l'image
+        if: always()
+        run: docker logs fayeeku_app > image.log 2>&1 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ github.sha }}
+          path: |
+            image-captures
+            image.log
+      - name: Publication sur GHCR (main uniquement), avec l'empreinte (digest) publiée
         if: github.ref == 'refs/heads/main'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
+          docker push "${IMAGE,,}"
+          echo "Empreinte : $(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE,,}")" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploiement:
     name: Déploiement en production
     needs: image
-    if: github.ref == 'refs/heads/main'
+    # Pas de serveur de production pour l'instant : le job ne tourne que si DEPLOY_ENABLED=true
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # L'environnement « production » exige l'approbation d'une personne autorisée (réglage GitHub)
+    # L'environnement « production » doit exiger l'approbation d'une personne autorisée (réglage GitHub)
     environment: production
     steps:
+      # Prérequis sur le serveur (docs/deploiement.md) : utilisateur « deploy » membre du groupe docker,
+      # dossier /opt/fayeeku contenant docker-compose.yml et .env (jamais dans le dépôt),
+      # accès en lecture à GHCR si le paquet est privé (docker login fait une fois sur le serveur).
       - name: Déploiement de la version ${{ github.sha }} sur le serveur
         env:
           SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
           SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
         run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           install -m 600 /dev/null key && echo "$SSH_KEY" > key
-          ssh -i key -o StrictHostKeyChecking=accept-new deploy@"$SSH_HOST" \
-            "cd /opt/fayeeku && FAYEEKU_IMAGE=ghcr.io/${{ github.repository }}:${{ github.sha }} docker compose --profile app up -d && sleep 10 && curl -sf http://127.0.0.1:4100/api/health"
-          rm -f key
+          trap 'rm -f key' EXIT
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          ssh -i key -o StrictHostKeyChecking=yes deploy@"$SSH_HOST" bash -s -- "$IMAGE" <<'DEPLOY'
+          set -euo pipefail
+          cd /opt/fayeeku
+          export FAYEEKU_IMAGE="$1"
+          docker compose pull app
+          docker compose --profile app up -d
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4100/api/health && exit 0; sleep 2; done
+          echo "Contrôle de santé en échec après le déploiement de $FAYEEKU_IMAGE" >&2
+          docker compose logs --tail 100 app >&2
+          exit 1
+          DEPLOY
