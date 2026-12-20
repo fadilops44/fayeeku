@@ -14,6 +14,7 @@ const KIND_LABEL: Record<string, string> = {
     RELANCE_3: 'Dernière relance',
     SUSPENSION: 'Suspension',
     RECU: 'Reçu de paiement',
+    MANUEL: 'Relance manuelle',
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -26,15 +27,17 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export const NotificationsPage: React.FC = () => {
-    const { notifications, messages, markMessageSent } = useMerchantData();
+    const { notifications, messages, markMessageOpened, markMessageSent } = useMerchantData();
     const { pageItems: pageMessages, pagination: messagesPagination } = usePagination(messages, 5);
     const { pageItems: pageNotifications, pagination: notificationsPagination } = usePagination(notifications, 10);
 
-    // Ouvre WhatsApp avec le message prérempli, puis le retire de la liste « à envoyer »
-    const send = (id: string, link: string) => {
+    // 1. Ouvre WhatsApp avec le message prérempli (Fayeeku ne sait pas si le message part vraiment)
+    const open = (id: string, link: string) => {
         window.open(link, '_blank', 'noopener');
-        markMessageSent(id).catch(() => undefined);
+        markMessageOpened(id).catch(() => undefined);
     };
+    // 2. Le gérant déclare l'avoir envoyé : seule une relance déclarée envoyée permet, 24 h plus tard, la suspension
+    const confirmSent = (id: string) => markMessageSent(id).catch(() => undefined);
 
     return (
         <div className="space-y-12 pb-12">
@@ -42,6 +45,7 @@ export const NotificationsPage: React.FC = () => {
                 <div>
                     <h2 className="text-4xl font-black text-slate-900 tracking-tighter">Messages à envoyer</h2>
                     <p className="text-slate-400 font-bold mt-2 uppercase text-[10px] tracking-[0.3em]">Préparés automatiquement selon le calendrier des échéances</p>
+                    <p className="text-xs text-slate-500 mt-3 max-w-2xl">Ouvrez le message dans WhatsApp, envoyez-le, puis confirmez l’envoi. Un membre n’est jamais suspendu sans qu’une relance de retard ait été déclarée envoyée depuis au moins 24 h. Fayeeku ne peut pas vérifier la réception.</p>
                 </div>
                 {messages.length === 0 ? (
                     <p className="bg-white p-8 rounded-[2.5rem] border border-slate-100 text-sm text-slate-400">Aucun message en attente. Les rappels apparaîtront ici à J-2, J-1, le jour de l’échéance puis en cas de retard.</p>
@@ -53,12 +57,22 @@ export const NotificationsPage: React.FC = () => {
                                     <div className="flex items-center gap-3 flex-wrap">
                                         <p className="font-black text-slate-900">{m.customerName}</p>
                                         <Badge variant={m.kind === 'SUSPENSION' ? 'error' : m.kind.startsWith('RELANCE') ? 'warning' : m.kind === 'RECU' ? 'success' : 'info'}>{KIND_LABEL[m.kind] ?? m.kind}</Badge>
+                                        <span className={cn('text-[10px] font-black uppercase tracking-widest', m.status === 'OPENED' ? 'text-amber-600' : 'text-slate-400')}>
+                                            {m.status === 'OPENED' ? 'Ouvert dans WhatsApp • envoi à confirmer' : 'Préparé'}
+                                        </span>
                                     </div>
                                     <p className="text-xs text-slate-500 mt-2 whitespace-pre-line line-clamp-3">{m.body}</p>
                                 </div>
-                                <button onClick={() => send(m.id, m.waLink)} className="shrink-0 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">
-                                    Envoyer sur WhatsApp
-                                </button>
+                                <div className="shrink-0 flex flex-col gap-2">
+                                    <button onClick={() => open(m.id, m.waLink)} className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">
+                                        {m.status === 'OPENED' ? 'Rouvrir dans WhatsApp' : 'Envoyer sur WhatsApp'}
+                                    </button>
+                                    {m.status === 'OPENED' && (
+                                        <button onClick={() => confirmSent(m.id)} className="px-6 py-3 rounded-xl border-2 border-slate-900 text-slate-900 text-xs font-black hover:bg-slate-50">
+                                            J’ai envoyé le message
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         ))}
                         <Pagination {...messagesPagination} className="px-2" />

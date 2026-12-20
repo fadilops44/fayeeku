@@ -89,8 +89,9 @@ enum PaymentProviderKind {
 }
 
 enum MessageStatus {
-  TO_SEND // préparé, en attente d'envoi par le marchand
-  SENT // envoyé (ouvert dans WhatsApp par le marchand)
+  TO_SEND // préparé par Fayeeku, pas encore ouvert
+  OPENED // ouvert dans WhatsApp par le marchand, envoi non confirmé
+  SENT // envoi déclaré par le marchand (« J'ai envoyé le message ») ; la réception n'est pas vérifiable
 }
 
 model Merchant {
@@ -210,25 +211,28 @@ model Subscription {
 }
 
 model Invoice {
-  id             String        @id @default(cuid())
-  reference      String        @unique
-  merchantId     String
-  merchant       Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  subscriptionId String
-  subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
-  customerId     String
-  customer       Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  amount         Int
+  id                 String        @id @default(cuid())
+  reference          String        @unique
+  merchantId         String
+  merchant           Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  subscriptionId     String
+  subscription       Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  customerId         String
+  customer           Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  amount             Int
   // Somme des paiements réussis : l'échéance passe à PAID quand elle atteint amount
-  amountPaid     Int           @default(0)
-  dueAt          DateTime
-  status         InvoiceStatus @default(PENDING)
+  amountPaid         Int           @default(0)
+  dueAt              DateTime
+  status             InvoiceStatus @default(PENDING)
   // Nombre d'étapes de relance déjà passées (voir server/src/services/reminders.ts)
-  reminderStep   Int           @default(0)
-  lastReminderAt DateTime?
-  paidAt         DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  reminderStep       Int           @default(0)
+  // Dernière relance préparée par le cycle (pas forcément envoyée)
+  lastReminderAt     DateTime?
+  // Dernière relance après l'échéance dont le marchand a déclaré l'envoi : condition de la suspension
+  lastReminderSentAt DateTime?
+  paidAt             DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   transactions Transaction[]
   messages     OutboundMessage[]
@@ -312,6 +316,7 @@ model OutboundMessage {
   body       String
   waLink     String
   status     MessageStatus @default(TO_SEND)
+  openedAt   DateTime?
   sentAt     DateTime?
   createdAt  DateTime      @default(now())
 

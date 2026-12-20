@@ -36,16 +36,24 @@ describe('Règle de suspension (EF-08)', () => {
     expect(shouldSuspend(due, 6, at(48), at(71))).toBe(false);
   });
 
-  it('pas de suspension tant que la dernière relance n’est pas partie', () => {
+  it('pas de suspension tant que toutes les relances ne sont pas préparées', () => {
     expect(shouldSuspend(due, 5, at(24), at(100))).toBe(false);
   });
 
-  it('pas de suspension moins de 24 h après la dernière relance', () => {
-    // Échéance créée en retard : la dernière relance vient de partir
+  it('pas de suspension moins de 24 h après la relance déclarée envoyée', () => {
+    // Échéance créée en retard : la relance vient d'être déclarée envoyée
     expect(shouldSuspend(due, 6, at(90), at(100))).toBe(false);
   });
 
-  it('suspension à J+3 quand toutes les relances sont parties depuis 24 h', () => {
+  it('suspension à J+3 quand une relance est déclarée envoyée depuis 24 h', () => {
     expect(shouldSuspend(due, 6, at(48), at(72))).toBe(true);
+  });
+
+  it('relances préparées mais jamais déclarées envoyées : pas de suspension (R04)', () => {
+    expect(shouldSuspend(due, 6, null, at(24 * 30))).toBe(false);
+  });
+
+  it('un envoi déclaré avant l’échéance ne compte pas comme relance de retard', () => {
+    expect(shouldSuspend(due, 6, at(-24), at(24 * 30))).toBe(false);
   });
 });

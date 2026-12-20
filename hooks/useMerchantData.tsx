@@ -118,6 +118,7 @@ function useMerchantDataSource(enabled: boolean) {
       run(() => api<{ reference: string; remaining: number; reopened: boolean }>(`/merchant/payments/${paymentId}/cancel`, { method: 'POST', body: { reason } }))(),
     relancerPayment: (invoiceId: string) => run(() => api<Reminder>(`/merchant/invoices/${invoiceId}/remind`, { method: 'POST' }))(),
     bulkRelancerPayments: () => run(() => api<{ reminders: Reminder[] }>('/merchant/invoices/remind-overdue', { method: 'POST' }).then((r) => r.reminders))(),
+    markMessageOpened: (id: string) => run(() => api(`/merchant/messages/${id}/opened`, { method: 'POST' }))(),
     markMessageSent: (id: string) => run(() => api(`/merchant/messages/${id}/sent`, { method: 'POST' }))(),
     markAllNotificationsRead: () => run(() => api('/merchant/notifications/read-all', { method: 'POST' }))(),
     updateSettings: (s: Partial<MerchantSettings> & { waveApiKey?: string; waveWebhookSecret?: string }) =>

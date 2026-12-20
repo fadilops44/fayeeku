@@ -28,7 +28,7 @@ const CHANNEL_LABEL = { wave: 'Wave', om: 'Orange Money', cash: 'Espèces' } as 
 const fcfa = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
 
 export const Payments: React.FC = () => {
-    const { transactions, relancerPayment, recordCashPayment, cancelCashPayment, markMessageSent } = useMerchantData();
+    const { transactions, relancerPayment, recordCashPayment, cancelCashPayment, markMessageOpened } = useMerchantData();
     // Versements d'une échéance (reçus) et annulation d'un encaissement en espèces saisi par erreur.
     // On garde l'identifiant : la liste se met à jour d'elle-même après une annulation.
     const [receiptsOf, setReceiptsOf] = useState<string | null>(null);
@@ -83,7 +83,8 @@ export const Payments: React.FC = () => {
         const msg = cashResult?.receiptMessage;
         if (!msg) return;
         window.open(msg.waLink, '_blank', 'noopener');
-        markMessageSent(msg.id).catch(() => undefined);
+        // Ouvert seulement : l'envoi se confirme ensuite dans « Relances »
+        markMessageOpened(msg.id).catch(() => undefined);
         closeCash();
         setToast({ message: 'Reçu ouvert dans WhatsApp', type: 'success' });
     };

@@ -118,6 +118,8 @@ async function main() {
           // Relances déjà passées : J-2, J-1, J0 pour un retard d'hier ; toutes pour l'impayé
           reminderStep: late ? 3 : failed ? 6 : 0,
           lastReminderAt: late ? dueAt : failed ? new Date(dueAt.getTime() + 2 * DAY) : null,
+          // L'impayé : dernière relance déclarée envoyée par le gérant (condition de la suspension)
+          lastReminderSentAt: failed ? new Date(dueAt.getTime() + 2 * DAY + 3600_000) : null,
           // Paiement le jour même ou la veille, à une heure variable
           paidAt: suspended || late ? null : new Date(dueAt.getTime() - (i % 2) * DAY + 3600_000 * (i % 9)),
         },

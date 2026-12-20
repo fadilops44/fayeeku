@@ -10,6 +10,7 @@ import { generateInvoices } from '../services/billing';
 import { cancelCashPayment, recordCashPayment } from '../services/payments';
 import { nextBillingDate } from '../lib/schedule';
 import { buildMessage, contextFromInvoice, invoiceContextInclude, payLink, waLink } from '../services/messages';
+import { LATE_REMINDER_KINDS } from '../services/reminders';
 
 // Routes de l'espace marchand. Chaque requête est filtrée par le marchand de l'utilisateur connecté.
 export const merchantRouter = Router();
@@ -56,7 +57,7 @@ merchantRouter.get('/overview', async (req, res) => {
     }),
     prisma.notification.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' }, take: 50 }),
     prisma.outboundMessage.findMany({
-      where: { merchantId, status: 'TO_SEND' },
+      where: { merchantId, status: { in: ['TO_SEND', 'OPENED'] } },
       orderBy: { createdAt: 'desc' },
       take: 100,
       include: { customer: { select: { name: true } } },
@@ -154,7 +155,7 @@ merchantRouter.get('/overview', async (req, res) => {
       status: NOTIF_STATUS[n.type] ?? 'neutral',
       read: n.read,
     })),
-    messages: messages.map((m) => ({ id: m.id, kind: m.kind, customerName: m.customer.name, body: m.body, waLink: m.waLink, createdAt: m.createdAt })),
+    messages: messages.map((m) => ({ id: m.id, kind: m.kind, status: m.status, customerName: m.customer.name, body: m.body, waLink: m.waLink, createdAt: m.createdAt, openedAt: m.openedAt })),
   });
 });
 
@@ -348,11 +349,11 @@ async function prepareReminder(merchantId: string, invoiceId: string) {
   if (!inv) throw notFound('Échéance à relancer');
   const body = buildMessage(inv.status === 'FAILED' ? 'SUSPENSION' : inv.dueAt <= new Date() ? 'RELANCE_1' : 'J-1', contextFromInvoice(inv));
   const link = waLink(inv.customer.phone, body);
-  // Relance manuelle : considérée comme envoyée dès que le marchand ouvre WhatsApp
-  await prisma.outboundMessage.create({
-    data: { merchantId, customerId: inv.customerId, invoiceId: inv.id, kind: 'MANUEL', body, waLink: link, status: 'SENT', sentAt: new Date() },
+  // Relance manuelle : le marchand ouvre WhatsApp tout de suite ; l'envoi reste à confirmer
+  const msg = await prisma.outboundMessage.create({
+    data: { merchantId, customerId: inv.customerId, invoiceId: inv.id, kind: 'MANUEL', body, waLink: link, status: 'OPENED', openedAt: new Date() },
   });
-  return { invoiceId: inv.id, customerName: inv.customer.name, amount: inv.amount, waLink: link };
+  return { invoiceId: inv.id, customerName: inv.customer.name, amount: inv.amount, waLink: link, messageId: msg.id };
 }
 
 merchantRouter.post('/invoices/:id/remind', async (req, res) => {
@@ -399,11 +400,32 @@ merchantRouter.post('/payments/:id/cancel', async (req, res) => {
   res.json(await cancelCashPayment(a.merchantId, req.params.id, reason, { id: a.userId, name: a.actor }));
 });
 
-// Messages préparés par le cycle automatique, à envoyer depuis WhatsApp
-merchantRouter.post('/messages/:id/sent', async (req, res) => {
+// Messages préparés par le cycle automatique, à envoyer depuis WhatsApp.
+// Deux étapes distinctes : « ouvert dans WhatsApp » puis « envoi déclaré » par le marchand.
+// Fayeeku ne peut pas savoir si le message est réellement parti ni s'il a été lu.
+merchantRouter.post('/messages/:id/opened', async (req, res) => {
   const merchantId = merchantIdOf(req);
-  const updated = await prisma.outboundMessage.updateMany({ where: { id: req.params.id, merchantId }, data: { status: 'SENT', sentAt: new Date() } });
-  if (updated.count === 0) throw notFound('Message');
+  const msg = await prisma.outboundMessage.findFirst({ where: { id: req.params.id, merchantId } });
+  if (!msg) throw notFound('Message');
+  if (msg.status === 'TO_SEND') await prisma.outboundMessage.update({ where: { id: msg.id }, data: { status: 'OPENED', openedAt: new Date() } });
+  res.status(204).end();
+});
+
+merchantRouter.post('/messages/:id/sent', async (req, res) => {
+  const a = actor(req);
+  const msg = await prisma.outboundMessage.findFirst({ where: { id: req.params.id, merchantId: a.merchantId } });
+  if (!msg) throw notFound('Message');
+  if (msg.status !== 'SENT') {
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      await tx.outboundMessage.update({ where: { id: msg.id }, data: { status: 'SENT', sentAt: now, openedAt: msg.openedAt ?? now } });
+      // Une relance de retard déclarée envoyée : c'est elle qui autorise, 24 h plus tard, la suspension
+      if (msg.invoiceId && LATE_REMINDER_KINDS.includes(msg.kind)) {
+        await tx.invoice.update({ where: { id: msg.invoiceId }, data: { lastReminderSentAt: now } });
+      }
+      await audit({ merchantId: a.merchantId, userId: a.userId, actor: a.actor, action: 'MESSAGE_SENT_DECLARED', entity: 'OutboundMessage', entityId: msg.id, metadata: { kind: msg.kind } }, tx);
+    });
+  }
   res.status(204).end();
 });
 

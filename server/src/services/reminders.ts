@@ -2,8 +2,13 @@
 //
 //   J-2, J-1, J0       rappels avant et le jour de l'échéance
 //   RELANCE_1..3       trois nouvelles relances après l'échéance (H+6, J+1, J+2)
-//   SUSPENSION         à partir de J+3, et au moins 24 h après la dernière relance, l'échéance
-//                      devient impayée et l'inscription est suspendue
+//   SUSPENSION         à partir de J+3, toutes les relances préparées, et au moins 24 h après une
+//                      relance dont le marchand a déclaré l'envoi : l'échéance devient impayée et
+//                      l'inscription est suspendue
+//
+// Fayeeku prépare les messages mais ne les envoie pas : c'est le marchand qui les envoie depuis
+// WhatsApp. Un message passe donc par trois états : préparé (TO_SEND), ouvert dans WhatsApp
+// (OPENED), envoi déclaré par le marchand (SENT). La réception par le membre n'est pas vérifiable.
 //
 // Wave et Orange Money exigent une validation du client à chaque paiement : Fayeeku ne débite
 // donc jamais de lui-même, il rappelle au bon moment avec le lien de paiement.
@@ -38,14 +43,21 @@ export function dueReminder(dueAt: Date, reminderStep: number, now: Date): { kin
 // Délai minimal entre la dernière relance et la suspension
 export const GRACE_AFTER_LAST_REMINDER_HOURS = 24;
 
-// On ne suspend jamais un membre qui n'a pas été prévenu : il faut que la dernière relance soit
-// partie et qu'il ait eu au moins 24 h pour payer. Protège le cas où l'échéance a été créée en
-// retard (serveur arrêté plusieurs jours) : sans cette règle, il serait suspendu sans aucun rappel.
-export function shouldSuspend(dueAt: Date, reminderStep: number, lastReminderAt: Date | null, now: Date): boolean {
+// On ne suspend jamais un membre sans qu'une relance après l'échéance ait été déclarée envoyée
+// par le marchand, et sans lui laisser ensuite au moins 24 h pour payer.
+// - relance préparée mais jamais envoyée, ou WhatsApp ouvert sans confirmation : pas de suspension ;
+// - cycle arrêté plusieurs jours : les relances sont préparées à la reprise, la suspension attend
+//   toujours une relance déclarée envoyée depuis 24 h.
+// La garantie porte sur l'envoi déclaré, pas sur la lecture du message, qui n'est pas vérifiable.
+export function shouldSuspend(dueAt: Date, reminderStep: number, lastReminderSentAt: Date | null, now: Date): boolean {
   if (now.getTime() < dueAt.getTime() + SUSPEND_AFTER_HOURS * HOUR) return false;
-  if (reminderStep < REMINDER_STEPS.length || !lastReminderAt) return false;
-  return now.getTime() >= lastReminderAt.getTime() + GRACE_AFTER_LAST_REMINDER_HOURS * HOUR;
+  if (reminderStep < REMINDER_STEPS.length) return false;
+  if (!lastReminderSentAt || lastReminderSentAt.getTime() < dueAt.getTime()) return false;
+  return now.getTime() >= lastReminderSentAt.getTime() + GRACE_AFTER_LAST_REMINDER_HOURS * HOUR;
 }
+
+// Messages dont l'envoi déclaré compte comme « membre prévenu » d'un retard
+export const LATE_REMINDER_KINDS = ['RELANCE_1', 'RELANCE_2', 'RELANCE_3', 'MANUEL'];
 
 // Les échéances sont générées assez tôt pour envoyer le rappel J-2
 export const GENERATION_HORIZON_HOURS = 48;

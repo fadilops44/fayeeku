@@ -49,7 +49,10 @@ export async function rotateRefreshToken(token: string) {
     if (stored?.revokedAt) await prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
     return null;
   }
-  await prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+  // Révocation conditionnelle : si deux renouvellements arrivent en même temps avec le même jeton,
+  // un seul obtient une nouvelle session (l'autre reçoit 401 et devra se reconnecter)
+  const revoked = await prisma.refreshToken.updateMany({ where: { id: stored.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  if (revoked.count === 0) return null;
   return { user: stored.user, refreshToken: await issueRefreshToken(stored.userId) };
 }
 

@@ -45,6 +45,32 @@ const completedEvent = (txId: string, amount: number, eventId = `EV_${Math.rando
   data: { id: 'sim-x', amount: String(amount), currency: 'XOF', payment_status: 'succeeded', checkout_status: 'complete', client_reference: txId },
 });
 
+// Le gérant ouvre la dernière relance de retard dans WhatsApp puis déclare l'avoir envoyée (R04).
+// Les cycles des tests tournent à des dates simulées : `at` place la déclaration à cette date
+// (l'horloge réelle de la route est remplacée après coup, comme si le gérant avait confirmé à ce moment).
+async function declareLastReminderSent(token: string, at?: Date) {
+  const msg = await prisma.outboundMessage.findFirstOrThrow({ where: { kind: { startsWith: 'RELANCE' } }, orderBy: { createdAt: 'desc' } });
+  expect((await request(app).post(`/api/merchant/messages/${msg.id}/opened`).set(auth(token))).status).toBe(204);
+  expect((await request(app).post(`/api/merchant/messages/${msg.id}/sent`).set(auth(token))).status).toBe(204);
+  const declared = await prisma.invoice.findUniqueOrThrow({ where: { id: msg.invoiceId! } });
+  expect(declared.lastReminderSentAt).not.toBeNull();
+  if (!at) return declared.lastReminderSentAt!;
+  await prisma.outboundMessage.update({ where: { id: msg.id }, data: { sentAt: at } });
+  await prisma.invoice.update({ where: { id: declared.id }, data: { lastReminderSentAt: at } });
+  return at;
+}
+
+// Prépare toutes les relances de la première échéance, déclare l'envoi de la dernière, puis
+// exécute le cycle au premier instant où la suspension est permise (J+3 et 24 h après l'envoi)
+async function suspendFirstInvoice(token: string) {
+  const invoice = await prisma.invoice.findFirstOrThrow({ orderBy: { dueAt: 'asc' } });
+  await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+  const sentAt = await declareLastReminderSent(token, new Date(invoice.dueAt.getTime() + 50 * 3_600_000));
+  const when = Math.max(invoice.dueAt.getTime() + 74 * 3_600_000, sentAt.getTime() + 25 * 3_600_000);
+  const report = await runBillingCycle(new Date(when));
+  return { invoice, report, when };
+}
+
 beforeAll(resetDatabase);
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
@@ -172,9 +198,15 @@ describe('Cycle de facturation (EF-07, EF-08)', () => {
     const r1 = await runBillingCycle(at(1));
     expect(r1.remindersPrepared).toBe(1);
     expect(await runBillingCycle(at(1))).toMatchObject({ remindersPrepared: 0, invoicesCreated: 0 }); // idempotent
-    await runBillingCycle(at(49)); // dernière relance
+    await runBillingCycle(at(49)); // dernière relance préparée
     expect((await runBillingCycle(at(60))).subscriptionsSuspended).toBe(0); // moins de 24 h après
-    expect((await runBillingCycle(at(74))).subscriptionsSuspended).toBe(1);
+    // R04 : relances préparées mais jamais déclarées envoyées → aucune suspension, même bien plus tard
+    expect((await runBillingCycle(at(74))).subscriptionsSuspended).toBe(0);
+    expect((await runBillingCycle(at(500))).subscriptionsSuspended).toBe(0);
+    // Envoi déclaré à J+20 (simulé) : 23 h plus tard toujours pas, 25 h plus tard suspension
+    await declareLastReminderSent(a.token, at(480));
+    expect((await runBillingCycle(at(503))).subscriptionsSuspended).toBe(0);
+    expect((await runBillingCycle(at(505))).subscriptionsSuspended).toBe(1);
     expect((await prisma.subscription.findFirstOrThrow()).status).toBe('SUSPENDED');
 
     const { body } = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'om' });
@@ -272,9 +304,7 @@ describe('Paiement en espèces (EF-14)', () => {
   it('le paiement en espèces de l’impayé réactive une inscription suspendue', async () => {
     const a = await registerMerchant('Marchand A', 'a@test.sn');
     await memberWithPlan(a.token);
-    const invoice = await prisma.invoice.findFirstOrThrow();
-    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
-    await runBillingCycle(new Date(invoice.dueAt.getTime() + 74 * 3_600_000));
+    const { invoice } = await suspendFirstInvoice(a.token);
     expect((await prisma.subscription.findFirstOrThrow()).status).toBe('SUSPENDED');
     await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 5000 });
     expect((await prisma.subscription.findFirstOrThrow()).status).toBe('ACTIVE');
@@ -359,9 +389,8 @@ describe('Paiement en plusieurs fois (EF-16)', () => {
   it('un versement partiel ne lève pas la suspension tant que l’échéance n’est pas soldée', async () => {
     const a = await registerMerchant('Marchand A', 'a@test.sn');
     const { payToken } = await memberWithPlan(a.token, 20_000, true);
-    const invoice = await prisma.invoice.findFirstOrThrow();
-    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
-    await runBillingCycle(new Date(invoice.dueAt.getTime() + 74 * 3_600_000));
+    await suspendFirstInvoice(a.token);
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('SUSPENDED');
 
     const part = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 5000 });
     await signedWebhook(completedEvent(part.body.transactionId, 5000));
@@ -454,12 +483,170 @@ describe('Annulation d’un encaissement et montants encaissés (EF-17)', () => 
 describe('Limitation des tentatives de connexion (ENF-SEC-05)', () => {
   it('bloque après 10 échecs, sans compter les connexions réussies', async () => {
     await registerMerchant('Marchand A', 'a@test.sn');
+    // Adresse propre à ce test : le blocage ne gêne pas les tests suivants
+    const ip = '203.0.113.30';
     for (let i = 0; i < 5; i++) {
-      expect((await request(app).post('/api/auth/login').send({ email: 'a@test.sn', password: 'MotDePasse-123' })).status).toBe(200);
+      expect((await request(app).post('/api/auth/login').set('X-Forwarded-For', ip).send({ email: 'a@test.sn', password: 'MotDePasse-123' })).status).toBe(200);
     }
     const statuses: number[] = [];
-    for (let i = 0; i < 12; i++) statuses.push((await request(app).post('/api/auth/login').send({ email: 'a@test.sn', password: 'faux' })).status);
+    for (let i = 0; i < 12; i++) statuses.push((await request(app).post('/api/auth/login').set('X-Forwarded-For', ip).send({ email: 'a@test.sn', password: 'faux' })).status);
     expect(statuses.filter((s) => s === 401).length).toBeGreaterThanOrEqual(1);
     expect(statuses.at(-1)).toBe(429);
+  });
+});
+
+describe('Relance préparée, ouverte, déclarée envoyée (R04, EF-07, EF-08)', () => {
+  it('WhatsApp ouvert sans confirmation d’envoi : jamais de suspension', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+    const msg = await prisma.outboundMessage.findFirstOrThrow({ where: { kind: 'RELANCE_3' } });
+    await request(app).post(`/api/merchant/messages/${msg.id}/opened`).set(auth(a.token));
+    expect(await prisma.outboundMessage.findUniqueOrThrow({ where: { id: msg.id } })).toMatchObject({ status: 'OPENED', sentAt: null });
+    expect((await runBillingCycle(new Date(invoice.dueAt.getTime() + 30 * 24 * 3_600_000))).subscriptionsSuspended).toBe(0);
+    expect((await prisma.invoice.findFirstOrThrow()).lastReminderSentAt).toBeNull();
+  });
+
+  it('un rappel avant l’échéance (J-1) déclaré envoyé ne permet pas la suspension', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await runBillingCycle(new Date(invoice.dueAt.getTime() - 24 * 3_600_000)); // prépare J-1
+    const j1 = await prisma.outboundMessage.findFirstOrThrow({ where: { kind: 'J-1' } });
+    await request(app).post(`/api/merchant/messages/${j1.id}/sent`).set(auth(a.token));
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+    expect((await runBillingCycle(new Date(invoice.dueAt.getTime() + 30 * 24 * 3_600_000))).subscriptionsSuspended).toBe(0);
+  });
+
+  it('reprise après un arrêt prolongé : une seule relance préparée, suspension 24 h après son envoi déclaré', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    // Le cycle n'a pas tourné pendant 10 jours
+    const restart = new Date(invoice.dueAt.getTime() + 10 * 24 * 3_600_000);
+    expect(await runBillingCycle(restart)).toMatchObject({ remindersPrepared: 1, subscriptionsSuspended: 0 });
+    expect(await prisma.outboundMessage.count({ where: { invoiceId: invoice.id } })).toBe(1);
+    const sentAt = await declareLastReminderSent(a.token, new Date(restart.getTime() + 3_600_000));
+    expect((await runBillingCycle(new Date(sentAt.getTime() + 23 * 3_600_000))).subscriptionsSuspended).toBe(0);
+    expect((await runBillingCycle(new Date(sentAt.getTime() + 25 * 3_600_000))).subscriptionsSuspended).toBe(1);
+  });
+
+  it('un marchand ne peut ni ouvrir ni déclarer envoyé le message d’un autre', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const b = await registerMerchant('Marchand B', 'b@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+    const msg = await prisma.outboundMessage.findFirstOrThrow();
+    expect((await request(app).post(`/api/merchant/messages/${msg.id}/opened`).set(auth(b.token))).status).toBe(404);
+    expect((await request(app).post(`/api/merchant/messages/${msg.id}/sent`).set(auth(b.token))).status).toBe(404);
+    expect((await prisma.outboundMessage.findUniqueOrThrow({ where: { id: msg.id } })).status).toBe('TO_SEND');
+  });
+});
+
+describe('Cas limites des versements (R05, EF-14, EF-16)', () => {
+  it('échéance de 10 500 : versement de 10 000 puis solde de 500, sous le minimum, accepté', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 10_500, true);
+    const first = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 10_000 });
+    await signedWebhook(completedEvent(first.body.transactionId, 10_000));
+    expect((await request(app).get(`/api/pay/${payToken}`)).body.invoice.remaining).toBe(500);
+    // Le reste se paie toujours en entier, même sous le minimum d'un versement
+    const rest = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' });
+    expect(rest.status).toBe(200);
+    expect((await prisma.transaction.findUniqueOrThrow({ where: { id: rest.body.transactionId } })).amount).toBe(500);
+    await signedWebhook(completedEvent(rest.body.transactionId, 500));
+    expect(await prisma.invoice.findFirstOrThrow()).toMatchObject({ status: 'PAID', amountPaid: 10_500 });
+  });
+
+  it('deux confirmations distinctes et simultanées sur la même échéance : aucun montant perdu', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 10_000, true);
+    const w = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave', amount: 4000 });
+    const o = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'om', amount: 6000 });
+    const results = await Promise.all([signedWebhook(completedEvent(w.body.transactionId, 4000)), signedWebhook(completedEvent(o.body.transactionId, 6000))]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(await prisma.invoice.findFirstOrThrow()).toMatchObject({ status: 'PAID', amountPaid: 10_000 });
+  });
+
+  it('paiement mobile reçu après le solde en espèces : compté une fois, trop-perçu signalé', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token, 5000);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    const session = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' }); // session ouverte
+    expect((await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 5000 })).status).toBe(201);
+    const event = completedEvent(session.body.transactionId, 5000);
+    await signedWebhook(event);
+    await signedWebhook(event); // même notification rejouée : doublon, pas un second paiement
+    expect(await prisma.invoice.findFirstOrThrow()).toMatchObject({ status: 'PAID', amountPaid: 10_000 });
+    expect(await prisma.transaction.count({ where: { status: 'SUCCESS' } })).toBe(2);
+    expect(await prisma.notification.count({ where: { title: 'Trop-perçu' } })).toBe(1);
+  });
+
+  it('espèces annulées après une réactivation : échéance à payer, nouvelle suspension au cycle suivant', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token);
+    const { invoice, when } = await suspendFirstInvoice(a.token);
+    const cash = await request(app).post(`/api/merchant/invoices/${invoice.id}/cash`).set(auth(a.token)).send({ amount: 5000 });
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('ACTIVE');
+    const tx = await prisma.transaction.findFirstOrThrow({ where: { reference: cash.body.reference } });
+    expect((await request(app).post(`/api/merchant/payments/${tx.id}/cancel`).set(auth(a.token)).send({ reason: 'billet refusé' })).status).toBe(200);
+    expect(await prisma.invoice.findFirstOrThrow()).toMatchObject({ status: 'PENDING', amountPaid: 0 });
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('ACTIVE');
+    // La relance déclarée envoyée date de plus de 24 h : le cycle suivant suspend de nouveau
+    expect((await runBillingCycle(new Date(when + 3_600_000))).subscriptionsSuspended).toBe(1);
+  });
+});
+
+describe('Défaillances et concurrence (R08)', () => {
+  it('deux renouvellements de session simultanés avec le même cookie : une seule nouvelle session', async () => {
+    const { cookie } = await registerMerchant('Marchand A', 'a@test.sn');
+    const results = await Promise.all([request(app).post('/api/auth/refresh').set('Cookie', cookie), request(app).post('/api/auth/refresh').set('Cookie', cookie)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
+    expect(await prisma.refreshToken.count({ where: { revokedAt: null } })).toBe(1);
+  });
+
+  it('deux cycles lancés en même temps : une seule relance et une seule suspension', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    await memberWithPlan(a.token);
+    const invoice = await prisma.invoice.findFirstOrThrow();
+    const t = new Date(invoice.dueAt.getTime() + 7 * 3_600_000);
+    const [r1, r2] = await Promise.all([runBillingCycle(t), runBillingCycle(t)]);
+    expect(r1.remindersPrepared + r2.remindersPrepared).toBe(1);
+    expect(await prisma.outboundMessage.count()).toBe(1);
+
+    await runBillingCycle(new Date(invoice.dueAt.getTime() + 49 * 3_600_000));
+    const sentAt = await declareLastReminderSent(a.token, new Date(invoice.dueAt.getTime() + 50 * 3_600_000));
+    const s = new Date(Math.max(invoice.dueAt.getTime() + 74 * 3_600_000, sentAt.getTime() + 25 * 3_600_000));
+    const [s1, s2] = await Promise.all([runBillingCycle(s), runBillingCycle(s)]);
+    expect(s1.subscriptionsSuspended + s2.subscriptionsSuspended).toBe(1);
+    expect(await prisma.outboundMessage.count({ where: { kind: 'SUSPENSION' } })).toBe(1);
+  });
+
+  it('notification de paiement arrivée après la suspension : l’inscription est réactivée', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token);
+    const session = await request(app).post(`/api/pay/${payToken}/checkout`).send({ channel: 'wave' }); // payé avant…
+    await suspendFirstInvoice(a.token); // … mais la notification n'est pas encore arrivée
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('SUSPENDED');
+    await signedWebhook(completedEvent(session.body.transactionId, 5000));
+    expect((await prisma.subscription.findFirstOrThrow()).status).toBe('ACTIVE');
+    expect((await prisma.invoice.findFirstOrThrow()).status).toBe('PAID');
+  });
+});
+
+describe('Limitation de la page publique de paiement (R07, T-31, ENF-SEC-05)', () => {
+  it('compteur vide : 60 requêtes acceptées par minute et par adresse, les 10 suivantes refusées (429)', async () => {
+    const a = await registerMerchant('Marchand A', 'a@test.sn');
+    const { payToken } = await memberWithPlan(a.token);
+    // Adresse jamais utilisée dans ce processus : le compteur part de zéro (derrière un proxy de confiance)
+    const ip = '203.0.113.31';
+    const statuses: number[] = [];
+    for (let i = 0; i < 70; i++) statuses.push((await request(app).get(`/api/pay/${payToken}`).set('X-Forwarded-For', ip)).status);
+    expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
+    expect(statuses.slice(60).every((s) => s === 429)).toBe(true);
+    // Une autre adresse n'est pas touchée par le blocage
+    expect((await request(app).get(`/api/pay/${payToken}`).set('X-Forwarded-For', '203.0.113.32')).status).toBe(200);
   });
 });

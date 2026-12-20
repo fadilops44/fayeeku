@@ -113,10 +113,13 @@ export interface PlanLink {
   waLink: string;
 }
 
-// Message WhatsApp préparé par le cycle automatique, à envoyer par le marchand
+// Message WhatsApp préparé par le cycle automatique, à envoyer par le marchand.
+// TO_SEND : préparé ; OPENED : ouvert dans WhatsApp, envoi à confirmer (l'envoi déclaré le retire de la liste)
 export interface OutboundMessage {
   id: string;
   kind: string;
+  status: 'TO_SEND' | 'OPENED';
+  openedAt?: string | null;
   customerName: string;
   body: string;
   waLink: string;

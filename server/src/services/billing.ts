@@ -75,10 +75,12 @@ export async function processReminders(now: Date): Promise<{ reminders: number; 
   for (const inv of invoices) {
     const ctx = contextFromInvoice(inv);
 
-    if (shouldSuspend(inv.dueAt, inv.reminderStep, inv.lastReminderAt, now)) {
+    if (shouldSuspend(inv.dueAt, inv.reminderStep, inv.lastReminderSentAt, now)) {
       const body = buildMessage('SUSPENSION', ctx);
-      await prisma.$transaction(async (tx) => {
-        await tx.invoice.update({ where: { id: inv.id }, data: { status: 'FAILED' } });
+      const done = await prisma.$transaction(async (tx) => {
+        // Mise à jour conditionnelle : si un autre cycle simultané a déjà suspendu, rien n'est fait
+        const updated = await tx.invoice.updateMany({ where: { id: inv.id, status: 'PENDING' }, data: { status: 'FAILED' } });
+        if (updated.count === 0) return false;
         await tx.subscription.update({ where: { id: inv.subscriptionId }, data: { status: 'SUSPENDED' } });
         await tx.outboundMessage.create({
           data: { merchantId: inv.merchantId, customerId: inv.customerId, invoiceId: inv.id, kind: 'SUSPENSION', body, waLink: waLink(inv.customer.phone, body) },
@@ -86,11 +88,12 @@ export async function processReminders(now: Date): Promise<{ reminders: number; 
         await notify(inv.merchantId, {
           type: 'suspension',
           title: 'Inscription suspendue',
-          message: `${inv.customer.name} n'a pas réglé « ${ctx.planTitle} » après 3 relances. Inscription suspendue.`,
+          message: `${inv.customer.name} n'a pas réglé « ${ctx.planTitle} » plus de 24 h après la dernière relance envoyée. Inscription suspendue.`,
         }, tx);
         await audit({ merchantId: inv.merchantId, actor: 'SYSTEM', action: 'SUBSCRIPTION_SUSPENDED', entity: 'Subscription', entityId: inv.subscriptionId, metadata: { invoice: inv.reference } }, tx);
+        return true;
       });
-      suspended++;
+      if (done) suspended++;
       continue;
     }
 
