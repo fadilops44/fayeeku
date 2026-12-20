@@ -1,0 +1,16 @@
+Première exécution du pipeline CI/CD sur GitHub Actions — 20 décembre 2026
+Dépôt : https://github.com/fadilops44/fayeeku (public)
+Exécution : n° 50650306908 — https://github.com/fadilops44/fayeeku/actions/runs/50650306908
+Déclencheur : envoi (push) sur main ; commit db4782cc7df8548311b742891a8ac46d7f99276c
+Début 16:27:40 UTC — fin 16:32:44 UTC — conclusion : success
+
+| Étape (job)                       | Résultat | Début (UTC) | Fin (UTC) | Détail |
+| Qualité et tests                  | succès   | 16:27:46    | 16:29:01  | types, 4 fichiers de tests, 66 tests réussis (66), construction, audit (avertissement : failles « élevées » connues, non bloquantes) |
+| Parcours de bout en bout          | succès   | 16:29:08    | 16:30:18  | serveur de développement : 21/21 vérifications réussies |
+| Image Docker testée puis publiée  | succès   | 16:30:25    | 16:32:43  | image démarrée, 21/21 vérifications contre l'image, publiée sur GHCR |
+| Déploiement en production         | ignoré   | —           | —         | désactivé (variable DEPLOY_ENABLED absente) : aucun serveur de production |
+
+Image publiée : ghcr.io/fadilops44/fayeeku:db4782cc7df8548311b742891a8ac46d7f99276c
+Empreinte : ghcr.io/fadilops44/fayeeku@sha256:47d063688b7a7eb02554c897a17a4437e42acd6eb049478577baef38e06af8c6
+Avertissements GitHub : actions en Node.js 20 dépréciées (checkout, setup-node, upload-artifact), exécutées sous Node.js 24.
+Relevé par : gh run view 50650306908 (journal complet consultable sur la page de l'exécution).

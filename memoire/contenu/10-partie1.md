@@ -36,7 +36,7 @@ Le projet étant individuel, l'étudiant porte toutes les responsabilités : rec
 Tableau: Contraintes du projet
 | Contrainte | Description | Conséquence sur le projet |
 |---|---|---|
-| Délai | Dépôt pour prélecture le 27 novembre 2026, dépôt final le 11 décembre 2026 | Périmètre priorisé (méthode MoSCoW) ; fonctionnalités secondaires reportées en perspectives |
+| Délai | Dépôt pour prélecture annoncé le 27 novembre 2026, puis, selon le calendrier communiqué le 20 décembre, version numérique le 23 et version papier le 25 décembre 2026 | Périmètre priorisé (méthode MoSCoW) ; fonctionnalités secondaires reportées en perspectives |
 | Budget | Aucun budget engagé pour le prototype | Logiciels libres uniquement, exécution locale, pas d'hébergement payant |
 | Accès aux opérateurs | Pas de compte Wave Business ni de clé d'API de production | Simulateur au format Wave pour démontrer et tester ; paiement réel non testé |
 | Réglementation | Un service qui détiendrait les fonds de ses clients relèverait de la réglementation des établissements de paiement | Architecture où l'argent va directement sur le compte du marchand (BCEAO, Instruction n° 001-01-2024 du 23 janvier 2024 relative aux services de paiement dans l'UMOA) |

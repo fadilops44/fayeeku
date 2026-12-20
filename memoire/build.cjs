@@ -78,8 +78,8 @@ function figure(rel, title, landscape) {
   const file = path.join(ROOT, rel);
   if (!fs.existsSync(file)) throw new Error(`Figure introuvable : ${rel}`);
   const { w, h } = pngSize(file);
-  const maxW = landscape ? 880 : 600; // pixels à 96 ppp
-  const maxH = landscape ? 520 : 860;
+  const maxW = landscape ? 920 : 600; // pixels à 96 ppp
+  const maxH = landscape ? 560 : 860;
   const k = Math.min(maxW / w, maxH / h, 1);
   return [
     new Paragraph({
@@ -148,7 +148,11 @@ function parse(src, state) {
     if (line.startsWith('---')) {
       const kind = line.slice(3).trim();
       if (kind === 'saut') out.push(new Paragraph({ children: [new PageBreak()] }));
-      else out.push({ orientation: kind }); // traité par l'assemblage des sections
+      else {
+        out.push({ orientation: kind }); // traité par l'assemblage des sections
+        // Les tableaux et figures qui suivent prennent la largeur de la nouvelle orientation
+        state.layout = kind === 'paysage';
+      }
       continue;
     }
     if (line.startsWith('#! ')) {
@@ -177,12 +181,12 @@ function parse(src, state) {
       i--;
       if (pendingTableTitle) out.push(caption('Tableau', pendingTableTitle));
       pendingTableTitle = null;
-      out.push(table(rows, state.landscape));
+      out.push(table(rows, state.layout ?? state.landscape));
       out.push(new Paragraph({ spacing: { before: 0, after: 120 }, children: [] }));
       continue;
     }
     const img = line.match(/^!\[(.*)\]\((.*)\)$/);
-    if (img) { out.push(...figure(img[2], img[1], state.landscape)); continue; }
+    if (img) { out.push(...figure(img[2], img[1], state.layout ?? state.landscape)); continue; }
     if (line.startsWith('```')) {
       i++;
       while (i < lines.length && !lines[i].startsWith('```')) {

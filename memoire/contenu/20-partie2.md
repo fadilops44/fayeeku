@@ -199,7 +199,9 @@ Le modèle de données comprend douze entités. Les plus importantes sont :
 
 Plusieurs contraintes d'unicité de la base protègent contre les doublons. Une inscription n'a qu'une échéance par date, et une notification de paiement n'est enregistrée qu'une fois. Chaque tentative de paiement porte une clé d'idempotence unique.
 
+---paysage
 ![Diagramme de classes du modèle de données (réalisation personnelle)](docs/uml/export/03-classes.png)
+---portrait
 
 Tableau: Entités du modèle de données
 | Entité | Rôle | Contraintes clés |
@@ -231,7 +233,9 @@ Ce scénario est le plus critique du système, parce qu'il touche à l'argent.
 
 Le cycle de facturation tourne chaque heure. Il crée les échéances des 48 heures suivantes, prépare les rappels dus et suspend les inscriptions qui remplissent la règle RM-04. Les mises à jour sont **conditionnelles** : si deux cycles se croisent, aucune relance n'est préparée deux fois et une inscription n'est suspendue qu'une fois (cas vérifié par le test T-62, qui a d'abord révélé une double suspension, corrigée). Le gérant envoie ensuite les messages depuis WhatsApp et confirme l'envoi ; seule cette confirmation compte pour la règle RM-04.
 
+---paysage
 ![Diagramme de séquence du cycle de facturation horaire (réalisation personnelle)](docs/uml/export/05-sequence-cycle.png)
+---portrait
 
 #### 4.3.4 Séquence : paiement en espèces et reçu vérifiable
 

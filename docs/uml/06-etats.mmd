@@ -10,13 +10,7 @@ stateDiagram-v2
         PENDING --> FAILED : J+3, relances préparées,<br/>24 h après une relance de retard<br/>déclarée envoyée par le gérant
         FAILED --> FAILED : versement partiel tardif
         FAILED --> PAID : solde réglé (lien ou espèces)
-        PAID --> PENDING : encaissement en espèces annulé<br/>(saisie erronée, motif obligatoire)
-        note right of PAID
-            Pas d'état final :
-            une échéance payée redevient
-            « à payer » si l'encaissement
-            en espèces qui la soldait est annulé
-        end note
+        PAID --> PENDING : encaissement en espèces annulé<br/>(motif obligatoire) — pas d'état final
     }
     state "Message de relance" as R {
         [*] --> TO_SEND : préparé par le cycle

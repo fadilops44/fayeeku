@@ -170,7 +170,7 @@ ce que Tailwind déconseille en production. Perspective : compilation de Tailwin
 | Suspension et réactivation | — |
 | Paiement en espèces, reçus PDF vérifiables, paiement en plusieurs fois | Annulation limitée aux espèces (pas de remboursement Wave depuis Fayeeku) ; une inscription réactivée par des espèces annulées n'est suspendue de nouveau qu'au prochain cycle |
 | Tableau de bord, rapports, historique, console admin | Indicateurs recalculés à chaque affichage (optimisation à prévoir si le volume grandit) |
-| Tests, Docker, CI/CD, sauvegardes | Pipeline CI écrit mais pas encore exécuté sur GitHub (dépôt non publié) |
+| Tests, Docker, CI/CD, sauvegardes | Pipeline exécuté sur GitHub le 20 décembre 2026 (n° 50650306908) ; déploiement désactivé |
 
 ## 10. Origine du code
 

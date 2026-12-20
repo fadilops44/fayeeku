@@ -18,7 +18,7 @@ Environnement détaillé : [`2026-12-20/versions.txt`](2026-12-20/versions.txt).
 | T-33 restauration | [`restauration.txt`](2026-12-20/restauration.txt) | `scripts/backup.sh`, `scripts/restore.sh`, `scripts/verifier-restauration.sh` | PostgreSQL 16.15 (Docker) |
 | Audit des dépendances (A-17) | [`audit-dependances.txt`](2026-12-20/audit-dependances.txt) | `npm audit --omit=dev` | — |
 | Versions (R13) | [`versions.txt`](2026-12-20/versions.txt) | relevé par commandes | — |
-| Exécution du pipeline CI | `ci-github.txt` (si présent) | `gh run view` | GitHub Actions, Ubuntu |
+| Exécution du pipeline CI (n° 50650306908) | [`ci-github.txt`](2026-12-20/ci-github.txt) | `gh run view 50650306908` | GitHub Actions, Ubuntu |
 
 ## 6 novembre 2026
 

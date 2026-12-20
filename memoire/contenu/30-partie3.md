@@ -238,7 +238,7 @@ Tableau: Fonctionnalités réalisées et limites connues
 | Suspension et réactivation | — |
 | Espèces, reçus vérifiables, paiement en plusieurs fois, annulation | Annulation limitée aux espèces ; une inscription réactivée par des espèces ensuite annulées n'est suspendue de nouveau qu'au cycle suivant |
 | Tableau de bord, rapports, historique, console d'administration | Indicateurs recalculés à chaque affichage (à optimiser si le volume augmente) |
-| Tests, Docker, CI/CD, sauvegardes | Pipeline écrit mais pas encore exécuté ; application pas encore en ligne |
+| Tests, Docker, CI/CD, sauvegardes | Pipeline exécuté sur GitHub (20 décembre 2026) ; déploiement désactivé ; application pas encore en ligne |
 
 ## Chapitre 7 — Tests et validation du système
 
@@ -390,9 +390,9 @@ Tableau: Opérations réellement exécutées
 | Parcours de bout en bout contre l'image de production | 21/21 | `docs/preuves/2026-11-06/e2e-production/` |
 | Mesure des temps de réponse sur l'image de production | p95 ≤ 122 ms | `performance.txt` |
 | Sauvegarde et restauration | Contenu identique (19 contrôles, 20 déc.) | `docs/preuves/2026-12-20/restauration.txt` |
-| Exécution du pipeline sur GitHub Actions | {{CI_RESULTAT}} | {{CI_PREUVE}} |
+| Exécution du pipeline sur GitHub Actions | Réussie le 20 décembre 2026 : 66 tests ; parcours 21/21 sur le serveur et 21/21 sur l'image ; image publiée ; déploiement ignoré (désactivé) | Exécution n° 50650306908, commit `db4782c` ; `docs/preuves/2026-12-20/ci-github.txt` |
 
-**Les opérations ci-dessus ont été exécutées sur le poste de développement, sauf le pipeline, exécuté sur les machines de GitHub ; aucune n'a eu lieu sur un serveur public.** {{CI_PHRASE}} Le déploiement sur un serveur public en HTTPS n'a pas été réalisé : l'étape `deploiement` du pipeline est écrite, relue, et **désactivée** tant qu'aucun serveur de production n'existe.
+**Les opérations ci-dessus ont été exécutées sur le poste de développement, sauf le pipeline, exécuté sur les machines de GitHub ; aucune n'a eu lieu sur un serveur public.** Le pipeline GitHub Actions a été exécuté pour la première fois le 20 décembre 2026, après la publication du dépôt : toutes les étapes ont réussi, et l'image testée a été publiée sur le registre GHCR (empreinte `sha256:47d06368…`). Le déploiement sur un serveur public en HTTPS n'a pas été réalisé : l'étape `deploiement` du pipeline est écrite, relue, et **désactivée** tant qu'aucun serveur de production n'existe.
 
 ### 8.1 Architecture et infrastructure cloud
 
@@ -415,7 +415,9 @@ Sur le serveur, quatre éléments tournent :
 - PostgreSQL et Redis, avec des volumes persistants ;
 - une sauvegarde quotidienne.
 
+---paysage
 ![Diagramme de déploiement de l'architecture cible (réalisation personnelle)](docs/uml/export/08-deploiement.png)
+---portrait
 
 Tableau: Environnements
 | Environnement | Emplacement | Données | Paiements |
@@ -494,7 +496,7 @@ Tableau: Éléments attendus pour le déploiement et état
 | Schéma cloud | Fourni (diagramme de déploiement) |
 | Guide de déploiement | Fourni (section 8.3 et annexe F) |
 | Configuration du pipeline sans secret | Fournie (annexe H) |
-| Preuve d'une exécution du pipeline avec son statut | {{CI_TABLEAU}} |
+| Preuve d'une exécution du pipeline avec son statut | Fournie : exécution n° 50650306908 du 20 décembre 2026, réussie (qualité, parcours, image testée et publiée) ; déploiement ignoré, car désactivé |
 | Identifiant de la version déployée | **Non disponible** : pas encore déployé |
 | Tests après déploiement | Exécutés contre l'image de production, en local (21/21) et dans le pipeline (étape `image`) ; pas de déploiement public |
 | Procédure de retour arrière | Fournie (section 8.3) |

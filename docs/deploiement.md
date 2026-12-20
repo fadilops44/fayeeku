@@ -12,6 +12,7 @@
 | Mesure des temps de réponse sur l'image de production | p95 ≤ 122 ms | [`performance.txt`](preuves/2026-11-06/performance.txt) |
 | Sauvegarde et restauration | Données identiques | [`restauration.txt`](preuves/2026-11-06/restauration.txt) |
 | Tests automatisés (types, unitaires, intégration) | 40/40 | [`tests-automatises.txt`](preuves/2026-11-06/tests-automatises.txt) |
+| **20 déc. 2026 :** première exécution du pipeline GitHub Actions | Qualité, parcours 21/21, image démarrée, testée (21/21) et publiée ; déploiement ignoré (désactivé) | [`ci-github.txt`](preuves/2026-12-20/ci-github.txt) |
 
 **Démonstration locale :** tout ce qui précède a été exécuté sur un poste de développement, pas sur un serveur
 public.
@@ -20,7 +21,6 @@ public.
 
 | Élément | État |
 |---|---|
-| Pipeline GitHub Actions ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) | Voir l'état de l'exécution dans [`preuves/README.md`](preuves/README.md) (`ci-github.txt`) |
 | Job `deploiement` | Écrit et relu ; **désactivé** (variable `DEPLOY_ENABLED` absente) : aucun serveur de production n'existe |
 | Déploiement sur un serveur public en HTTPS | Architecture cible ci-dessous, **non réalisée** |
 
