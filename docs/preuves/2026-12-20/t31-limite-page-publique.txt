@@ -1,0 +1,77 @@
+T-31 — limite de la page publique de paiement (60 requêtes / minute / adresse IP)
+Date : 2026-12-20T14:32:30.887Z — base : http://127.0.0.1:4110
+Conditions : serveur redémarré juste avant (compteur vide), une seule adresse (127.0.0.1), 70 requêtes séquentielles
+Durée totale : 241 ms (toutes dans la même fenêtre d'une minute)
+Résultat : 60 réponses 200, 10 réponses 429, première 429 à la requête n° 61 — CONFORME
+
+ n°  instant     statut  requêtes restantes (en-tête RateLimit)
+ 1  +    8 ms  200  restantes=59
+ 2  +   13 ms  200  restantes=58
+ 3  +   18 ms  200  restantes=57
+ 4  +   24 ms  200  restantes=56
+ 5  +   30 ms  200  restantes=55
+ 6  +   35 ms  200  restantes=54
+ 7  +   39 ms  200  restantes=53
+ 8  +   43 ms  200  restantes=52
+ 9  +   46 ms  200  restantes=51
+10  +   50 ms  200  restantes=50
+11  +   53 ms  200  restantes=49
+12  +   56 ms  200  restantes=48
+13  +   60 ms  200  restantes=47
+14  +   64 ms  200  restantes=46
+15  +   69 ms  200  restantes=45
+16  +   74 ms  200  restantes=44
+17  +   81 ms  200  restantes=43
+18  +   87 ms  200  restantes=42
+19  +   92 ms  200  restantes=41
+20  +   96 ms  200  restantes=40
+21  +  101 ms  200  restantes=39
+22  +  105 ms  200  restantes=38
+23  +  109 ms  200  restantes=37
+24  +  113 ms  200  restantes=36
+25  +  118 ms  200  restantes=35
+26  +  121 ms  200  restantes=34
+27  +  125 ms  200  restantes=33
+28  +  129 ms  200  restantes=32
+29  +  132 ms  200  restantes=31
+30  +  135 ms  200  restantes=30
+31  +  139 ms  200  restantes=29
+32  +  143 ms  200  restantes=28
+33  +  146 ms  200  restantes=27
+34  +  149 ms  200  restantes=26
+35  +  152 ms  200  restantes=25
+36  +  155 ms  200  restantes=24
+37  +  159 ms  200  restantes=23
+38  +  162 ms  200  restantes=22
+39  +  165 ms  200  restantes=21
+40  +  168 ms  200  restantes=20
+41  +  171 ms  200  restantes=19
+42  +  174 ms  200  restantes=18
+43  +  177 ms  200  restantes=17
+44  +  180 ms  200  restantes=16
+45  +  183 ms  200  restantes=15
+46  +  186 ms  200  restantes=14
+47  +  189 ms  200  restantes=13
+48  +  192 ms  200  restantes=12
+49  +  196 ms  200  restantes=11
+50  +  200 ms  200  restantes=10
+51  +  204 ms  200  restantes=9
+52  +  207 ms  200  restantes=8
+53  +  210 ms  200  restantes=7
+54  +  213 ms  200  restantes=6
+55  +  217 ms  200  restantes=5
+56  +  221 ms  200  restantes=4
+57  +  226 ms  200  restantes=3
+58  +  229 ms  200  restantes=2
+59  +  232 ms  200  restantes=1
+60  +  235 ms  200  restantes=0
+61  +  236 ms  429  restantes=0
+62  +  237 ms  429  restantes=0
+63  +  238 ms  429  restantes=0
+64  +  238 ms  429  restantes=0
+65  +  238 ms  429  restantes=0
+66  +  239 ms  429  restantes=0
+67  +  239 ms  429  restantes=0
+68  +  240 ms  429  restantes=0
+69  +  240 ms  429  restantes=0
+70  +  240 ms  429  restantes=0

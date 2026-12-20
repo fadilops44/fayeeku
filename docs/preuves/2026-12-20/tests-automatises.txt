@@ -1,0 +1,73 @@
+Tests automatisés — 2026-12-20 14:33 GMT
+Commande : npm test (Vitest, base PostgreSQL de test fayeeku_test)
+Code : commit b141253 + modifications de ce dossier de preuves
+Environnement : macOS 26.6.2, Node v24.13.1, PostgreSQL 16.15, Vitest node-v24.13.1
+
+ ✓ server/tests/integration/api.test.ts > Authentification (EF-01, ENF-SEC-01) > inscription, connexion, renouvellement avec rotation, déconnexion
+ ✓ server/tests/integration/api.test.ts > Authentification (EF-01, ENF-SEC-01) > refuse un email déjà utilisé et un mot de passe trop court
+ ✓ server/tests/integration/api.test.ts > Authentification (EF-01, ENF-SEC-01) > mot de passe stocké haché
+ ✓ server/tests/integration/api.test.ts > Cloisonnement des marchands (ENF-SEC-02) > un marchand ne peut ni lire ni modifier les données d’un autre
+ ✓ server/tests/integration/api.test.ts > Cloisonnement des marchands (ENF-SEC-02) > routes protégées : sans jeton 401, marchand sur route admin 403
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > lien public → session → notification signée → échéance payée
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > une notification rejouée n’est appliquée qu’une fois (idempotence)
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > refuse une signature invalide, un montant différent ou un autre fournisseur
+ ✓ server/tests/integration/api.test.ts > Paiement de bout en bout (EF-04, EF-05, EF-06) > deux clics sur « Payer » réutilisent la même session
+ ✓ server/tests/integration/api.test.ts > Cycle de facturation (EF-07, EF-08) > relances puis suspension, et réactivation après paiement
+ ✓ server/tests/integration/api.test.ts > Cycle de facturation (EF-07, EF-08) > un plan mis en pause ne facture pas les périodes de la pause
+ ✓ server/tests/integration/api.test.ts > Membres et paramètres (EF-02, EF-12, ENF-SEC-04) > import groupé de membres, avec rejet d’un fichier invalide
+ ✓ server/tests/integration/api.test.ts > Membres et paramètres (EF-02, EF-12, ENF-SEC-04) > les clés Wave sont stockées chiffrées et jamais renvoyées
+ ✓ server/tests/integration/api.test.ts > Membres et paramètres (EF-02, EF-12, ENF-SEC-04) > changement de mot de passe : ancien mot de passe exigé, puis seul le nouveau fonctionne
+ ✓ server/tests/integration/api.test.ts > Paiement en espèces (EF-14) > versement partiel puis solde : échéance payée, reçus préparés, montant au-delà du reste refusé
+ ✓ server/tests/integration/api.test.ts > Paiement en espèces (EF-14) > un marchand ne peut pas encaisser l’échéance d’un autre
+ ✓ server/tests/integration/api.test.ts > Paiement en espèces (EF-14) > le paiement en espèces de l’impayé réactive une inscription suspendue
+ ✓ server/tests/integration/api.test.ts > Reçus vérifiables (EF-15) > chaque paiement réussi a un reçu public, en PDF, sans téléphone ; un faux jeton est refusé
+ ✓ server/tests/integration/api.test.ts > Reçus vérifiables (EF-15) > une tentative en attente n’a pas de reçu
+ ✓ server/tests/integration/api.test.ts > Paiement en plusieurs fois (EF-16) > versements libres au-dessus du minimum, échéance payée quand le total est atteint
+ ✓ server/tests/integration/api.test.ts > Paiement en plusieurs fois (EF-16) > sans l’option, un montant partiel est refusé
+ ✓ server/tests/integration/api.test.ts > Paiement en plusieurs fois (EF-16) > un versement partiel ne lève pas la suspension tant que l’échéance n’est pas soldée
+ ✓ server/tests/integration/api.test.ts > Annulation d’un encaissement et montants encaissés (EF-17) > annuler des espèces : échéance de nouveau à payer, reçu marqué annulé, trace gardée
+ ✓ server/tests/integration/api.test.ts > Annulation d’un encaissement et montants encaissés (EF-17) > un paiement Wave ne s’annule pas ici, et un marchand ne peut pas annuler celui d’un autre
+ ✓ server/tests/integration/api.test.ts > Annulation d’un encaissement et montants encaissés (EF-17) > console d’administration : les versements partiels comptent, les annulés non, la commission exclut les espèces
+ ✓ server/tests/integration/api.test.ts > Limitation des tentatives de connexion (ENF-SEC-05) > bloque après 10 échecs, sans compter les connexions réussies
+ ✓ server/tests/integration/api.test.ts > Relance préparée, ouverte, déclarée envoyée (R04, EF-07, EF-08) > WhatsApp ouvert sans confirmation d’envoi : jamais de suspension
+ ✓ server/tests/integration/api.test.ts > Relance préparée, ouverte, déclarée envoyée (R04, EF-07, EF-08) > un rappel avant l’échéance (J-1) déclaré envoyé ne permet pas la suspension
+ ✓ server/tests/integration/api.test.ts > Relance préparée, ouverte, déclarée envoyée (R04, EF-07, EF-08) > reprise après un arrêt prolongé : une seule relance préparée, suspension 24 h après son envoi déclaré
+ ✓ server/tests/integration/api.test.ts > Relance préparée, ouverte, déclarée envoyée (R04, EF-07, EF-08) > un marchand ne peut ni ouvrir ni déclarer envoyé le message d’un autre
+ ✓ server/tests/integration/api.test.ts > Cas limites des versements (R05, EF-14, EF-16) > échéance de 10 500 : versement de 10 000 puis solde de 500, sous le minimum, accepté
+ ✓ server/tests/integration/api.test.ts > Cas limites des versements (R05, EF-14, EF-16) > deux confirmations distinctes et simultanées sur la même échéance : aucun montant perdu
+ ✓ server/tests/integration/api.test.ts > Cas limites des versements (R05, EF-14, EF-16) > paiement mobile reçu après le solde en espèces : compté une fois, trop-perçu signalé
+ ✓ server/tests/integration/api.test.ts > Cas limites des versements (R05, EF-14, EF-16) > espèces annulées après une réactivation : échéance à payer, nouvelle suspension au cycle suivant
+ ✓ server/tests/integration/api.test.ts > Défaillances et concurrence (R08) > deux renouvellements de session simultanés avec le même cookie : une seule nouvelle session
+ ✓ server/tests/integration/api.test.ts > Défaillances et concurrence (R08) > deux cycles lancés en même temps : une seule relance et une seule suspension
+ ✓ server/tests/integration/api.test.ts > Défaillances et concurrence (R08) > notification de paiement arrivée après la suspension : l’inscription est réactivée
+ ✓ server/tests/integration/api.test.ts > Limitation de la page publique de paiement (R07, T-31, ENF-SEC-05) > compteur vide : 60 requêtes acceptées par minute et par adresse, les 10 suivantes refusées (429)
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > accepte une signature valide
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse un corps modifié
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse une signature faite avec un autre secret
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse une notification de plus de 5 minutes (rejeu)
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > accepte plusieurs v1 pendant un changement de secret
+ ✓ server/tests/unit/security.test.ts > Signature des notifications de paiement (ENF-SEC-03) > refuse un en-tête absent ou mal formé
+ ✓ server/tests/unit/security.test.ts > Chiffrement des clés Wave (ENF-SEC-04) > chiffre puis déchiffre
+ ✓ server/tests/unit/security.test.ts > Chiffrement des clés Wave (ENF-SEC-04) > deux chiffrements du même secret diffèrent (vecteur aléatoire)
+ ✓ server/tests/unit/security.test.ts > Chiffrement des clés Wave (ENF-SEC-04) > détecte une donnée altérée
+ ✓ server/tests/unit/security.test.ts > Liens WhatsApp (EF-07) > normalise les numéros sénégalais
+ ✓ server/tests/unit/security.test.ts > Liens WhatsApp (EF-07) > encode le message dans le lien
+ ✓ server/tests/unit/security.test.ts > Nom affiché sur le reçu public et le PDF (R06, EF-15) > prénom et initiale du dernier nom seulement
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > mensuel : un abonnement du 31 janvier tombe en fin de mois puis revient au 31
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > mensuel : année bissextile
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > trimestriel et annuel
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > quotidien, hebdomadaire et personnalisé
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > paiement unique : une seule échéance
+ ✓ server/tests/unit/schedule.test.ts > Calendrier des échéances (EF-03) > date de fin : plus d’échéance au-delà
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > rien avant J-2
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > enchaîne J-2, J-1, J0 puis les trois relances
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > ne renvoie pas deux fois la même étape
+ ✓ server/tests/unit/reminders.test.ts > Règles de relance (EF-07) > après une interruption, n’envoie que la dernière étape échue
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > pas de suspension avant J+3
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > pas de suspension tant que toutes les relances ne sont pas préparées
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > pas de suspension moins de 24 h après la relance déclarée envoyée
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > suspension à J+3 quand une relance est déclarée envoyée depuis 24 h
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > relances préparées mais jamais déclarées envoyées : pas de suspension (R04)
+ ✓ server/tests/unit/reminders.test.ts > Règle de suspension (EF-08) > un envoi déclaré avant l’échéance ne compte pas comme relance de retard
+ Test Files  4 passed (4)
+      Tests  66 passed (66)

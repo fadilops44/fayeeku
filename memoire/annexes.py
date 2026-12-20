@@ -139,7 +139,7 @@ Les ports utilisés sur le poste sont les suivants :
 Installation en développement :
 
 ```
-git clone <adresse-du-dépôt> fayeeku && cd fayeeku
+git clone https://github.com/fadilops44/fayeeku.git fayeeku && cd fayeeku
 npm install
 cp .env.example .env          # puis générer les trois secrets indiqués dans le fichier
 docker compose up -d db redis

@@ -1,0 +1,27 @@
+Test de restauration (R09, T-33) — 2026-12-20 14:33 GMT
+Base d'origine : fayeeku_e2e (données de démonstration fictives, après le parcours de bout en bout)
+Commandes : scripts/backup.sh, scripts/restore.sh <dump> fayeeku_restore, scripts/verifier-restauration.sh fayeeku_e2e fayeeku_restore
+
+Sauvegarde créée : fayeeku_e2e-20261220-143330.dump ( 44K)
+Durée de la restauration : 0.43 s
+
+table AuditLog : 11 lignes, empreinte f863627987f4be3c138ac4ff3c53a00a
+table Customer : 9 lignes, empreinte 01cc0e89d0c25c15543d99c74a1be81b
+table Invoice : 29 lignes, empreinte ff7a90c740fb1a9ba982438aa77888f3
+table Merchant : 2 lignes, empreinte 8d855d63031d0faf32a114ffbae47e82
+table Notification : 4 lignes, empreinte d101ab84651adaa3b6a731d2f37bfad1
+table OutboundMessage : 7 lignes, empreinte 0dcd0b2179f509bddcc24ac583c5d936
+table Plan : 3 lignes, empreinte 3488d931bd56c0dcdf99cfae2678414f
+table RefreshToken : 7 lignes, empreinte 8dd7c2511b8362fb1fc446ef729be4ff
+table Subscription : 13 lignes, empreinte 097905d26f0fe9010c95da42d3fade1f
+table Transaction : 22 lignes, empreinte 50d3f50af9c5716f2d7d60b13696bd97
+table User : 2 lignes, empreinte 87b0bbd2dccca553c342c509cf63277e
+table WebhookEvent : 1 lignes, empreinte 87e7efcb59fe1438691d9fdcf0d71d84
+table _prisma_migrations : 4 lignes, empreinte 18016b7f942f41f54c6c9a55518faa96
+échéances par statut : FAILED=1 (dû 25000, versé 0 FCFA), PAID=21 (dû 505000, versé 505000 FCFA), PENDING=7 (dû 135000, versé 10000 FCFA)
+paiements par statut : SUCCESS=22 (515000 FCFA)
+reçus (jetons) : 22, clés Wave chiffrées : 0
+cohérence : échéances dont le versé diffère de la somme des paiements réussis = 0
+orphelins : paiements sans échéance = 0, échéances sans inscription = 0
+contraintes : 29, index : 34
+RÉSULTAT : base restaurée identique à la base origine (19 contrôles)

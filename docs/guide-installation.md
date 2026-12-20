@@ -19,7 +19,7 @@ Ils ont été choisis pour ne pas entrer en conflit avec d'autres projets (5432,
 
 ```bash
 # 1. Récupérer le projet
-git clone <adresse-du-dépôt> fayeeku && cd fayeeku
+git clone https://github.com/fadilops44/fayeeku.git fayeeku && cd fayeeku
 
 # 2. Installer les dépendances
 npm install

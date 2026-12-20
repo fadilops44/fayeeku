@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-20T14:31:36.303Z",
+  "base": "http://127.0.0.1:3011",
+  "results": [
+    {
+      "id": "EF-01",
+      "name": "Mot de passe incorrect refusé avec un message",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-01",
+      "name": "Connexion du marchand et tableau de bord",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-09",
+      "name": "Tableau de bord : retards détectés",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "ENF-SEC",
+      "name": "Session conservée après rechargement (cookie de renouvellement)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-02",
+      "name": "Membre ajouté et affiché",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-03",
+      "name": "Création refusée sans membre sélectionné",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-03",
+      "name": "Plan créé avec un lien personnel par membre",
+      "ok": true,
+      "detail": "http://127.0.0.1:3011/pay/sBETg6ZHjWLv-PCbYxYl-A"
+    },
+    {
+      "id": "EF-04",
+      "name": "Page de paiement : montant et prénom du membre",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-05",
+      "name": "Redirection vers le fournisseur (simulateur)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-05",
+      "name": "Retour sur la page : paiement confirmé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-05",
+      "name": "Lien rouvert : membre à jour",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-06",
+      "name": "Paiement visible côté marchand, statut « Payé » (sans recharger)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-06",
+      "name": "Notification « Paiement reçu »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-07",
+      "name": "Messages de relance à envoyer listés",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-10",
+      "name": "Journal d’audit : paiement tracé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-01",
+      "name": "Déconnexion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "ENF-SEC",
+      "name": "Après déconnexion, la session n’est pas restaurée",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-11",
+      "name": "Console administrateur : volume et marchands",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-11",
+      "name": "Liste des marchands réelle",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "EF-08",
+      "name": "Cycle de facturation déclenché depuis la console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": "ENF-QUAL",
+      "name": "Aucune erreur JavaScript dans le navigateur",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
