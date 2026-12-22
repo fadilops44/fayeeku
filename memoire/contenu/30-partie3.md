@@ -576,7 +576,7 @@ Tableau: Évaluation du pipeline agentique
 
 **Trace d'un cycle complet.** La correction de la règle de suspension après la prélecture (20 décembre 2026) est décrite pas à pas dans `docs/pipeline-agentique.md` (§ 4 bis) : la demande et le choix de l'étudiant (« changer le code »), le plan, les outils utilisés, la modification, un premier contrôle (12 échecs, dus aux tests eux-mêmes), un deuxième contrôle qui a révélé un vrai défaut (A-14), sa correction, puis la recherche d'un défaut du même type (A-15).
 
-**Vérification humaine indépendante.** Un test écrit par le même agent que le code peut manquer la même erreur. Trois vérifications manuelles, à faire par l'étudiant sans l'agent, ont donc été définies : un calcul (reste à payer), une règle métier (date de suspension) et une sortie sensible (reçu public). Elles sont décrites en annexe D. À la date du dépôt de cette version, elles n'avaient pas été réalisées : c'est une limite de l'évaluation du pipeline agentique.
+**Vérification humaine indépendante.** Un test écrit par le même agent que le code peut manquer la même erreur. Trois vérifications manuelles, à faire par l'étudiant sans l'agent, ont donc été définies : un calcul (reste à payer), une règle métier (date de suspension) et une sortie sensible (reçu public). L'étudiant les a faites le 22 décembre 2026 : les trois résultats sont conformes au logiciel (reste à payer de 0 FCFA, suspension possible le 20 décembre à 10 h, reçu et PDF affichant « Ibrahima F. » sans numéro de téléphone). Le détail est en annexe D. Trois vérifications restent un petit échantillon : elles complètent les tests sans les remplacer.
 
 #### 8.5.5 Extension conçue, non réalisée : revue automatique dans la CI
 

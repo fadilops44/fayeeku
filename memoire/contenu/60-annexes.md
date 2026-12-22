@@ -122,19 +122,19 @@ Tableau: Suivi des réserves de la prélecture
 | R09 (P2) Restauration et risques acceptés | Comparaison du contenu (empreintes, montants, relations) ; clé de chiffrement conservée à part ; 14 jours, 7 copies et 24 h reliés ; failles restantes identifiées | §§ 4.5, 7.5, 8.3 | 19 contrôles identiques ; audit du 20 déc. |
 | R10 (P1) Livraison | Pipeline corrigé : échecs explicites, image testée avant publication, SSH vérifié et erreurs propagées ; déploiement désactivé tant qu'aucun serveur n'existe ; prérequis du serveur décrits | §§ 8.2, 8.4 ; annexe H | Exécution n° 50650306908 réussie le 20 déc. ; déploiement « écrit, non exécuté » (désactivé) |
 | R11 (P2) Cible d'exploitation et QR code | Préproduction et proxy (Caddy) retenus ; limite du contrôle de santé ; numéro de test avec accord ; vidéo de secours | §§ 8.1, 8.3 ; annexe G | Vidéo du 18 déc. |
-| R12 (P2) Pipeline agentique | Autorisations réelles et limites ; trace d'un cycle complet ; cas d'évaluation définis à l'avance (dont un non exécuté) ; origine des anomalies ; protocole de vérification humaine | § 8.5 | `docs/pipeline-agentique.md` ; vérifications manuelles non réalisées à la date du dépôt (tableau ci-dessous) |
+| R12 (P2) Pipeline agentique | Autorisations réelles et limites ; trace d'un cycle complet ; cas d'évaluation définis à l'avance (dont un non exécuté) ; origine des anomalies ; protocole de vérification humaine | § 8.5 | `docs/pipeline-agentique.md` ; trois vérifications manuelles faites par l'étudiant le 22 déc. 2026, toutes conformes (tableau ci-dessous) |
 | R13 (P2) Déclaration et identifiants | Déclaration datée et signée ; modèle vérifié sur les commits ; versions relevées par commande | Annexes A et B | `versions.txt` |
 | R14 (P2) Budget | Prix des sauvegardes corrigé (20 % du serveur au lieu du prix minimal) ; nature de chaque dépense nulle ; synthèse de la première année (182 884 FCFA) ; seuil de couverture des charges : 4 abonnés Basic | Chapitre 5 | Prix revérifiés le 20 déc. |
 | R15 (P2) Sources et mise en page | « Présenté par » sur la couverture ; préambule sur une page ; diagrammes agrandis ; tableau de l'annexe E sur toute la largeur avec en-têtes répétés ; sommaire mis à jour ; références ajoutées ; rappels du canevas retirés | Ensemble du document | Traité |
 
-**Vérifications manuelles prévues pour l'étudiant, sans l'agent (R12)**
+**Vérifications manuelles faites par l'étudiant, sans l'agent (R12)**
 
 Tableau: Vérifications humaines indépendantes
 | Point vérifié | Méthode | Résultat |
 |---|---|---|
-| Calcul du reste à payer | Échéance de 25 000 FCFA, versement de 10 000 puis de 15 000 en espèces : calcul à la main, comparé à l'interface | Non réalisé à la date du dépôt |
-| Règle de suspension | Échéance le 17 à 9 h, relance de retard déclarée envoyée le 19 à 10 h : date de suspension calculée à la main avec RM-04 | Non réalisé à la date du dépôt |
-| Sortie sensible | Lecture d'un reçu public et de son PDF : prénom et initiale seulement, aucun numéro de téléphone | Non réalisé à la date du dépôt |
+| Calcul du reste à payer | Échéance de 25 000 FCFA, versement de 10 000 puis de 15 000 en espèces : calcul à la main, comparé à l'interface | Fait à la main le 22 déc. 2026 : reste à payer 0 FCFA, échéance soldée. Même résultat que le logiciel |
+| Règle de suspension | Échéance le 17 à 9 h, relance de retard déclarée envoyée le 19 à 10 h : date de suspension calculée à la main avec RM-04 | Fait à la main le 22 déc. 2026 : J+3 = 20 déc. à 9 h ; relance + 24 h = 20 déc. à 10 h ; suspension possible le 20 déc. à 10 h (la plus tardive). Même résultat que la règle codée |
+| Sortie sensible | Lecture d'un reçu public et de son PDF : prénom et initiale seulement, aucun numéro de téléphone | Fait le 22 déc. 2026 : page du reçu « Ibrahima F. », pas de numéro ; PDF « Reçu de Ibrahima F. », pas de numéro. Conforme |
 
 ---paysage
 ## Annexe E — Plan de tests détaillé

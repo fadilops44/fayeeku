@@ -90,7 +90,7 @@ Trace expurgée (aucun secret, aucune donnée personnelle) du cycle qui a corrig
 | Premier contrôle | 12 tests en échec : 10 à cause du test de limitation de connexion qui bloquait les suivants (défaut de test, déjà vu en A-12), 2 à cause de l'horloge des tests. Corrections dans les tests. |
 | Deuxième contrôle | 2 échecs, dont **un vrai défaut** : deux cycles simultanés suspendaient deux fois (A-14). Correction dans le code, puis 3 exécutions complètes réussies. |
 | Contrôle étendu | Recherche d'un défaut du même type : renouvellement de session simultané (A-15), corrigé et testé. |
-| Acceptation humaine | Choix de conception fait par l'étudiant (question R04). Vérifications manuelles du § 5 bis non réalisées à la date du dépôt. |
+| Acceptation humaine | Choix de conception fait par l'étudiant (question R04). Vérifications manuelles du § 5 bis faites par l'étudiant le 22 déc. 2026 : les trois sont conformes. |
 
 ## 5. Évaluation
 
@@ -128,9 +128,9 @@ vérifiés à la main par l'étudiant, sans l'agent : un calcul, une règle mét
 
 | Point vérifié | Méthode | Résultat |
 |---|---|---|
-| Calcul : reste à payer après versements (échéance de 25 000, versements de 10 000 puis 15 000 en espèces) | Saisie dans l'interface et calcul à la main | Non réalisé à la date du dépôt |
-| Règle : date de suspension (échéance le 17, relance déclarée envoyée le 19 à 10 h) | Calcul à la main de la règle RM-04, comparé au comportement du cycle | Non réalisé à la date du dépôt |
-| Sortie sensible : reçu public et PDF | Lecture : prénom et initiale seulement, aucun numéro de téléphone | Non réalisé à la date du dépôt |
+| Calcul : reste à payer après versements (échéance de 25 000, versements de 10 000 puis 15 000 en espèces) | Saisie dans l'interface et calcul à la main | Fait à la main le 22 déc. 2026 : reste à payer 0 FCFA, échéance soldée. Même résultat que le logiciel |
+| Règle : date de suspension (échéance le 17, relance déclarée envoyée le 19 à 10 h) | Calcul à la main de la règle RM-04, comparé au comportement du cycle | Fait à la main le 22 déc. 2026 : J+3 = 20 déc. à 9 h ; relance + 24 h = 20 déc. à 10 h ; suspension possible le 20 déc. à 10 h (la plus tardive). Même résultat que la règle codée |
+| Sortie sensible : reçu public et PDF | Lecture : prénom et initiale seulement, aucun numéro de téléphone | Fait le 22 déc. 2026 : page du reçu « Ibrahima F. », pas de numéro ; PDF « Reçu de Ibrahima F. », pas de numéro. Conforme |
 
 ## 6. Extension conçue (non réalisée) : revue automatique dans la CI
 

@@ -91,7 +91,7 @@ Tableau: Registre des risques du projet
 |---|---|---|---|---|
 | Pas d'accès à l'API Wave de production | Élevée | Élevé | Simulateur reproduisant le format des notifications décrit par Wave ; code Wave écrit d'après la documentation officielle | Risque réalisé : paiement réel non testé (T-37) |
 | Débit automatique impossible | Avérée | Élevé | Reconception : lien permanent, rappels, suspension | Traité par la conception |
-| Code produit par IA mal compris ou erroné | Moyenne | Élevé | Tests automatisés, parcours complet, relecture, journal d'IA | Défauts détectés et corrigés (registre A-01 à A-17, dont deux défauts de concurrence trouvés après la prélecture) ; vérifications manuelles de l'étudiant prévues (section 8.5), non réalisées à la date du dépôt |
+| Code produit par IA mal compris ou erroné | Moyenne | Élevé | Tests automatisés, parcours complet, relecture, journal d'IA | Défauts détectés et corrigés (registre A-01 à A-17, dont deux défauts de concurrence trouvés après la prélecture) ; trois vérifications manuelles faites par l'étudiant le 22 déc. 2026, toutes conformes (section 8.5) |
 | Contenus inventés (chiffres, témoignages) | Avérée dans le prototype | Élevé | Exigence ENF-HON-01, retrait des contenus | Traité |
 | Délai trop court | Moyenne | Élevé | Priorisation MoSCoW ; perspectives explicites | Fonctionnalités secondaires reportées |
 | Perte de données ou de code | Faible | Élevé | Git, sauvegarde du projet avant modification, scripts de sauvegarde et de restauration testés | Traité |
