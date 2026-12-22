@@ -283,18 +283,6 @@ Tableau: Déroulé de la démonstration
 | 15 | Déconnexion → connexion admin → Système | Exécuter le cycle à une date **future (J+5)** : relances puis suspensions | EF-08, EF-11 |
 | 16 | (option) Terminal : `npm test` | 66 tests en une vingtaine de secondes | ENF-QUAL-01 |
 
-Tableau: Questions probables du jury et éléments de réponse
-| Question | Réponse appuyée sur |
-|---|---|
-| « Pourquoi ne pas prélever automatiquement ? » | Documentation Wave Checkout : validation du client obligatoire ; dossier technique § 2 |
-| « Qui détient l'argent ? » | Le marchand, sur son compte Wave ; Fayeeku ne détient aucun fonds |
-| « Et si Wave envoie deux fois la même notification ? » | Identifiant d'événement unique + transaction SQL ; test T-16 |
-| « Et si quelqu'un falsifie une notification ? » | Signature HMAC sur le corps brut, à temps constant, âge < 5 min ; tests T-16, T-17 |
-| « Le paiement Wave réel fonctionne-t-il ? » | Code conforme à la documentation, **non testé** faute de compte marchand : limite assumée (T-37) |
-| « Qu'a fait l'IA, qu'avez-vous fait ? » | Journal d'IA, historique Git (commits marqués), déclaration |
-| « Et si deux paiements arrivent en même temps sur la même échéance ? » | Verrou de ligne (`SELECT … FOR UPDATE`) dans `settleInvoice` ; surplus signalé « Trop-perçu » |
-| « Un reçu peut-il être falsifié ? » | Le PDF n'est qu'une copie : la preuve est la page du QR code, servie par Fayeeku à partir d'un jeton aléatoire de 128 bits ; test T-44 |
-
 ---saut
 ## Annexe H — Configuration du pipeline CI/CD
 

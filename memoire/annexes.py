@@ -36,7 +36,6 @@ journal = table_after('journal-ia.md', '## 1. Journal synthétique')
 matrice = table_after('plan-de-tests.md', '## 4. Matrice de traçabilité')
 tests = table_after('plan-de-tests.md', '## 3. Cas de test')
 scenario = table_after('scenario-demonstration.md', '## Déroulé')
-questions = table_after('scenario-demonstration.md', '## Questions probables du jury')
 prerequis = table_after('guide-installation.md', '## 1. Prérequis')
 commandes = table_after('guide-installation.md', '## 4. Commandes utiles')
 
@@ -177,9 +176,6 @@ Durée visée : 8 à 10 minutes. Chaque étape est reliée à une exigence. **So
 
 Tableau: Déroulé de la démonstration
 {scenario}
-
-Tableau: Questions probables du jury et éléments de réponse
-{questions}
 
 ---saut
 ## Annexe H — Configuration du pipeline CI/CD
