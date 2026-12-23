@@ -75,6 +75,15 @@ beforeAll(resetDatabase);
 beforeEach(resetDatabase);
 afterAll(() => prisma.$disconnect());
 
+describe('Santé et version (exploitation)', () => {
+  it('/api/health indique l\'état de la base et la version déployée', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'ok', database: 'ok' });
+    expect(typeof res.body.version).toBe('string');
+  });
+});
+
 describe('Authentification (EF-01, ENF-SEC-01)', () => {
   it('inscription, connexion, renouvellement avec rotation, déconnexion', async () => {
     const { cookie } = await registerMerchant('École Test', 'gerant@test.sn');

@@ -38,16 +38,21 @@ cd ../../ansible && ./generer-secrets.sh && ansible-playbook playbook.yml
 
 Le playbook est **idempotent** : relancé sur un serveur déjà configuré, il ne change rien (vérifié : 0 modification).
 
-## Pipeline
+## Pipeline : déploiement automatique en préproduction
 
-Variables du dépôt : `DEPLOY_ENABLED=true`, `PROD_URL`. Secrets de l'environnement GitHub « production »
-(approbation obligatoire par le propriétaire du dépôt, branche `main` uniquement) : `PROD_SSH_HOST`,
+Chaque commit sur `main` dont l'image a passé tous les tests est **déployé automatiquement** sur ce serveur
+(environnement GitHub « preprod », branche `main` uniquement, sans approbation). L'environnement « production »,
+qui exige l'approbation du propriétaire du dépôt, est conservé pour une future production réelle : c'est la règle
+du chapitre 8 (préproduction automatique, production après validation humaine).
+
+Variables du dépôt : `DEPLOY_ENABLED=true`, `PROD_URL`. Secrets de l'environnement « preprod » : `PROD_SSH_HOST`,
 `PROD_SSH_KEY` (clé dédiée de l'utilisateur `deploy`, sans droits administrateur), `PROD_SSH_KNOWN_HOSTS`
 (empreinte ED25519 vérifiée par la connexion d'administration).
 
-Après approbation, le job télécharge l'image du commit, redémarre l'application, affiche la version et
-l'empreinte déployées, puis vérifie depuis Internet : santé et base (200), interface (200), espace marchand sans
-connexion (401), reçu inexistant (404), en-tête HSTS.
+Le job télécharge l'image du commit, redémarre l'application, affiche la version et l'empreinte déployées, puis
+vérifie depuis Internet : santé et base (200), **version en ligne égale au commit** (`/api/health` renvoie
+`version`, fixée à la construction de l'image), interface (200), espace marchand sans connexion (401), reçu
+inexistant (404), en-tête HSTS.
 
 ## Écarts assumés par rapport à la cible
 

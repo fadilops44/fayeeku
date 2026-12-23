@@ -22,6 +22,10 @@ COPY tsconfig.json ./
 COPY server/src ./server/src
 COPY --from=build /app/dist ./dist
 
+# Identifiant du commit, transmis par le pipeline (affiché par /api/health)
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 # Exécution sans les droits administrateur
 RUN chown -R node:node /app
 USER node

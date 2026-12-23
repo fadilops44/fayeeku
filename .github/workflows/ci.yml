@@ -137,7 +137,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Construction de l'image
-        run: docker build -t "${IMAGE,,}" .
+        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t "${IMAGE,,}" .
       - name: Configuration de test (secrets générés pour ce job)
         run: |
           cp .env.example .env
@@ -177,14 +177,16 @@ jobs:
           echo "Empreinte : $(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE,,}")" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploiement:
-    name: Déploiement en production
+    name: Déploiement automatique en préproduction
     needs: image
-    # Pas de serveur de production pour l'instant : le job ne tourne que si DEPLOY_ENABLED=true
+    # Activé par la variable DEPLOY_ENABLED=true (serveur AWS créé par Terraform, configuré par Ansible)
     if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # L'environnement « production » doit exiger l'approbation d'une personne autorisée (réglage GitHub)
+    # Préproduction : déploiement automatique dès que l'image est testée. Une future production utiliserait
+    # l'environnement GitHub « production », qui exige une approbation humaine.
+    concurrency: { group: deploiement-preprod, cancel-in-progress: false }
     environment:
-      name: production
+      name: preprod
       url: ${{ vars.PROD_URL }}
     steps:
       # Prérequis sur le serveur (docs/deploiement.md) : utilisateur « deploy » membre du groupe docker,
@@ -237,6 +239,8 @@ jobs:
           }
           check /api/health 200
           grep -q '"database":"ok"' /tmp/r
+          grep -q "\"version\":\"$GITHUB_SHA\"" /tmp/r || { echo "::error::La version en ligne n'est pas $GITHUB_SHA"; cat /tmp/r; exit 1; }
+          echo "- Version en ligne = commit $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
           check / 200
           grep -qi '<div id="root">' /tmp/r
           check /api/merchant/overview 401   # espace marchand refusé sans connexion

@@ -42,10 +42,13 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
+  // Version = identifiant du commit, fixé à la construction de l'image (APP_VERSION) : permet de vérifier
+  // après un déploiement que c'est bien la nouvelle version qui répond.
+  const version = process.env.APP_VERSION || 'dev';
   app.get('/api/health', async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      res.json({ status: 'ok', database: 'ok', time: new Date().toISOString() });
+      res.json({ status: 'ok', database: 'ok', version, time: new Date().toISOString() });
     } catch {
       res.status(503).json({ status: 'degraded', database: 'unreachable' });
     }
