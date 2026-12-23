@@ -238,7 +238,7 @@ Tableau: Fonctionnalités réalisées et limites connues
 | Suspension et réactivation | — |
 | Espèces, reçus vérifiables, paiement en plusieurs fois, annulation | Annulation limitée aux espèces ; une inscription réactivée par des espèces ensuite annulées n'est suspendue de nouveau qu'au cycle suivant |
 | Tableau de bord, rapports, historique, console d'administration | Indicateurs recalculés à chaque affichage (à optimiser si le volume augmente) |
-| Tests, Docker, CI/CD, sauvegardes | Pipeline exécuté sur GitHub (20 décembre 2026) ; déploiement désactivé ; application pas encore en ligne |
+| Tests, Docker, CI/CD, sauvegardes | Préproduction en ligne sur AWS depuis le 23 décembre 2026 (données fictives) ; production réelle pas encore réalisée |
 
 ## Chapitre 7 — Tests et validation du système
 
@@ -378,9 +378,9 @@ A-14 et A-15 ont été trouvés grâce aux tests de concurrence ajoutés après 
 
 Ce chapitre distingue trois niveaux :
 
-- ce qui a été **réellement exécuté** ;
-- ce qui est **écrit mais pas encore exécuté** ;
-- l'**architecture cible**.
+- ce qui a été **réellement exécuté**, dont la mise en ligne d'une préproduction publique le 23 décembre 2026 ;
+- ce qui est **prévu mais pas encore exécuté** : la production réelle (paiements Wave réels, données réelles) ;
+- l'**architecture cible** de production et son évolution à grande échelle.
 
 Tableau: Opérations réellement exécutées
 | Opération | Résultat | Preuve |
@@ -390,117 +390,133 @@ Tableau: Opérations réellement exécutées
 | Parcours de bout en bout contre l'image de production | 21/21 | `docs/preuves/2026-11-06/e2e-production/` |
 | Mesure des temps de réponse sur l'image de production | p95 ≤ 122 ms | `performance.txt` |
 | Sauvegarde et restauration | Contenu identique (19 contrôles, 20 déc.) | `docs/preuves/2026-12-20/restauration.txt` |
-| Exécution du pipeline sur GitHub Actions | Réussie le 20 décembre 2026 : 66 tests ; parcours 21/21 sur le serveur et 21/21 sur l'image ; image publiée ; déploiement ignoré (désactivé) | Exécution n° 50650306908, commit `db4782c` ; `docs/preuves/2026-12-20/ci-github.txt` |
+| Première exécution du pipeline sur GitHub Actions | Réussie le 20 décembre 2026 : 66 tests ; parcours 21/21 sur le serveur et 21/21 sur l'image ; image publiée | Exécution n° 50650306908 ; `docs/preuves/2026-12-20/ci-github.txt` |
+| Création de l'infrastructure par Terraform | Serveur, adresse IP fixe, groupe de sécurité et clé SSH créés sur AWS ; contrôle suivant : « aucune modification » | `infra/terraform/aws-demo/` |
+| Configuration du serveur par Ansible | 4 rôles appliqués ; rejoué, le playbook ne modifie plus rien (0 changement) | `infra/ansible/` |
+| Mise en ligne de la version v1.0.0 par le pipeline | Réussie le 23 décembre 2026 : 67 tests, parcours 21/21 et 21/21, déploiement automatique, vérifications publiques réussies | Exécution n° 51337486298 ; `docs/deploiement-aws.md` |
 
-**Les opérations ci-dessus ont été exécutées sur le poste de développement, sauf le pipeline, exécuté sur les machines de GitHub ; aucune n'a eu lieu sur un serveur public.** Le pipeline GitHub Actions a été exécuté pour la première fois le 20 décembre 2026, après la publication du dépôt : toutes les étapes ont réussi, et l'image testée a été publiée sur le registre GHCR (empreinte `sha256:47d06368…`). Le déploiement sur un serveur public en HTTPS n'a pas été réalisé : l'étape `deploiement` du pipeline est écrite, relue, et **désactivée** tant qu'aucun serveur de production n'existe.
+**La préproduction est en ligne** à l'adresse https://16-171-91-56.sslip.io, avec un certificat HTTPS Let's Encrypt. Elle utilise des **données fictives** et des **paiements simulés** : ce n'est pas une production. La mise en production réelle, avec paiements Wave et données de vrais membres, reste à faire (section 8.3). Le test automatisé ajouté le 23 décembre vérifie que l'application indique sa version ; il porte le total à 67 tests.
 
 ### 8.1 Architecture et infrastructure cloud
 
-**Modèle retenu : un serveur virtuel (VPS) avec Docker Compose.**
+**Modèle retenu : un serveur virtuel avec Docker Compose.**
 
 Tableau: Comparaison des modèles d'hébergement
 | Option | Avantages | Inconvénients | Verdict |
 |---|---|---|---|
 | Serveur virtuel + Docker Compose | Coût faible et prévisible, contrôle total, identique au poste de développement | Mises à jour du système à la charge de l'équipe | **Retenu** pour un lancement |
 | Plateforme managée (PaaS) | Moins d'administration | Coût plus élevé ; PostgreSQL et Redis souvent facturés à part | Envisageable plus tard |
-| Kubernetes | Montée en charge, haute disponibilité | Complexité disproportionnée pour un prototype | Écarté |
+| Kubernetes | Montée en charge, haute disponibilité | Complexité disproportionnée pour un prototype | Écarté pour le lancement ; cible à grande échelle (section 8.3) |
 | Fonctions à la demande | Paiement à l'usage | Inadapté aux tâches planifiées et aux connexions persistantes à la base | Écarté |
 
-**Fournisseur retenu : Hetzner Cloud**, offre CPX22 (2 vCPU, 4 Go, 80 Go), région d'Helsinki (Finlande), avec l'option de sauvegardes automatiques. Coût estimé : environ 14 711 FCFA par mois, sauvegardes et imprévus compris (chapitre 5). Hetzner facture un prix mensuel plafonné : le coût ne peut pas dériver comme avec une facturation à l'usage, ce qui rend une alerte budgétaire moins nécessaire. Choix à confirmer au moment de la commande : l'offre était indiquée « momentanément indisponible » le 6 décembre 2026. Un hébergement hors du Sénégal implique aussi un transfert de données personnelles (noms et téléphones des membres) : les formalités auprès de la Commission de protection des données personnelles doivent être accomplies avant la mise en production avec des données réelles. Un hébergeur situé au Sénégal reste une alternative à étudier.
+**Deux fournisseurs, deux usages.**
 
-Sur le serveur, quatre éléments tournent :
+- **Préproduction réalisée : AWS**, région eu-north-1 (Stockholm), serveur EC2 m7i-flex.large (2 vCPU, 8 Go), Ubuntu 24.04, disque chiffré. Le compte utilise le plan gratuit d'AWS (crédits offerts aux nouveaux comptes, valables six mois) : **coût nul** pour la soutenance. Ce plan limite le compte à une seule région et se ferme à la fin des crédits : il ne convient pas à une production durable.
+- **Production cible : Hetzner Cloud**, offre CPX22 (2 vCPU, 4 Go, 80 Go), région d'Helsinki, avec sauvegardes automatiques. Coût estimé : environ 14 711 FCFA par mois, sauvegardes et imprévus compris (chapitre 5). Le prix mensuel est plafonné : le coût ne peut pas dériver comme avec une facturation à l'usage. Choix à confirmer à la commande : l'offre était indiquée « momentanément indisponible » le 6 décembre 2026.
 
-- un serveur mandataire HTTPS (*reverse proxy*) : **Caddy**, qui obtient et renouvelle seul les certificats Let's Encrypt et transmet le trafic à l'application ;
-- le conteneur de l'application, qui sert l'API et l'interface ;
-- PostgreSQL et Redis, avec des volumes persistants ;
-- une sauvegarde quotidienne.
+Dans les deux cas, l'hébergement est hors du Sénégal. Avec des données réelles (noms et téléphones des membres), les formalités auprès de la Commission de protection des données personnelles doivent être accomplies avant la mise en production. Un hébergeur situé au Sénégal reste une alternative à étudier.
+
+**Infrastructure décrite par du code.** Le rôle de chaque outil est séparé :
+
+- **Terraform** crée l'infrastructure : serveur, adresse IP fixe, groupe de sécurité (pare-feu réseau d'AWS) et clé SSH d'administration. Il écrit aussi la liste des serveurs à configurer (l'inventaire) pour Ansible. La connexion à AWS est temporaire (`aws login`) : aucune clé d'accès n'est stockée.
+- **Ansible** configure le serveur, en quatre rôles : `common` (mises à jour, SSH par clé sans connexion root, pare-feu `ufw`, `fail2ban`, mises à jour de sécurité automatiques, utilisateur `deploy` sans mot de passe), `docker`, `caddy` (serveur mandataire HTTPS) et `fayeeku` (fichiers de l'application, démarrage, données fictives semées une seule fois, vérifications). Les secrets du serveur sont chiffrés avec `ansible-vault` et restent hors du dépôt.
 
 ---paysage
-![Diagramme de déploiement de l'architecture cible (réalisation personnelle)](docs/uml/export/08-deploiement.png)
+![Architecture de déploiement actuelle : préproduction AWS créée par Terraform, configurée par Ansible (réalisation personnelle)](docs/schemas/architecture-actuelle.png)
 ---portrait
+
+Sur le serveur, l'application tourne dans Docker Compose : le conteneur de l'application (API et interface), PostgreSQL et Redis, avec des volumes persistants. **Caddy** est le seul point d'entrée web : il obtient et renouvelle seul le certificat Let's Encrypt. Le nom de domaine est fourni gratuitement par le service sslip.io, qui associe un nom à l'adresse IP du serveur.
 
 Tableau: Environnements
 | Environnement | Emplacement | Données | Paiements |
 |---|---|---|---|
 | Développement | Poste local | Démonstration fictive | Simulateur |
-| Préproduction | Même serveur, projet Docker Compose séparé (`/opt/fayeeku-preprod`) : base, volume et secrets distincts de la production, port 4101, sous-domaine `preprod` | Démonstration fictive | Simulateur |
-| Production | Serveur virtuel, domaine en HTTPS | Réelles | Wave réel ; date simulée désactivée |
+| Préproduction (**en ligne**) | Serveur AWS EC2, https://16-171-91-56.sslip.io ; comptes de démonstration aux mots de passe générés au hasard | Démonstration fictive | Simulateur ; date simulée autorisée pour la démonstration |
+| Production (prévue) | Serveur Hetzner, domaine propre en HTTPS | Réelles | Wave réel ; date simulée désactivée |
 
-**Réseau et accès.** Seuls trois ports sont ouverts :
+**Réseau et accès.** Le filtrage se fait à trois niveaux :
 
-- 80 et 443, pour le serveur mandataire HTTPS ;
-- 22, pour SSH, par clé uniquement et sans mot de passe.
+- le groupe de sécurité AWS n'ouvre que les ports 22, 80 et 443 ;
+- le pare-feu `ufw` du serveur applique la même règle ;
+- l'application, PostgreSQL et Redis n'écoutent que sur l'adresse locale du serveur (`127.0.0.1`).
 
-PostgreSQL, Redis et l'API n'écoutent que sur l'adresse locale du serveur ; c'est déjà le cas dans `docker-compose.yml`. Le domaine pointe vers le serveur par un enregistrement DNS. Le certificat HTTPS est obtenu et renouvelé automatiquement. **Provisionnement :** le serveur est préparé à la main selon le guide d'installation ; l'infrastructure n'est pas décrite par du code, ce qui est une perspective.
+SSH n'accepte que les clés, sans mot de passe ni connexion root, et `fail2ban` bloque les essais répétés. Le port 22 reste ouvert à Internet, car les machines de GitHub Actions n'ont pas d'adresse fixe : c'est un écart assumé pour la démonstration (cible : accès par VPN).
 
 ### 8.2 Intégration et livraison continues
 
 Trois modes sont à distinguer :
 
 - **L'intégration continue** vérifie automatiquement chaque modification : construction et tests.
-- **La livraison continue** produit à chaque modification une version prête à déployer, mais la mise en production reste soumise à une validation.
-- **Le déploiement continu** met en production automatiquement, sans validation humaine.
+- **La livraison continue** produit à chaque modification une version prête à déployer, mais la mise en ligne reste soumise à une décision.
+- **Le déploiement continu** met en ligne automatiquement chaque modification.
 
-**Mode retenu : intégration continue et livraison continue avec validation humaine.** Le déploiement continu n'a pas été retenu : pour un service qui touche à de l'argent, une mise en production mérite une approbation explicite.
+**Mode retenu : intégration continue à chaque envoi de code, et mise en ligne déclenchée par une étiquette de version.** Un simple envoi sur `main` est testé, mais n'est jamais déployé : une modification en cours ne peut pas partir en ligne par erreur. La décision de livrer est prise en créant une étiquette de version (par exemple `v1.0.0`) sur un commit de `main`. La préproduction est alors mise à jour automatiquement. Pour la future production, l'environnement GitHub « production » exige en plus l'approbation du propriétaire du dépôt (GitHub, s. d.) : pour un service qui touche à de l'argent, une mise en production mérite une validation explicite.
+
+---paysage
+![Pipeline CI/CD actuel : tests à chaque envoi, mise en ligne par étiquette de version (réalisation personnelle)](docs/schemas/pipeline-actuel.png)
+---portrait
 
 Tableau: Étapes du pipeline CI/CD
 | Étape | Déclencheur | Contenu | Bloquant si |
 |---|---|---|---|
-| `qualite` | Tout envoi sur `main` ou `develop`, toute proposition de modification | Installation, types, tests unitaires et d'intégration sur PostgreSQL, construction, audit des dépendances | Erreur de type, test en échec, construction impossible, faille critique |
+| `qualite` | Tout envoi sur `main` ou `develop`, toute proposition de modification, toute étiquette de version | Installation, types, tests unitaires et d'intégration sur PostgreSQL, construction, audit des dépendances | Erreur de type, test en échec, construction impossible, faille critique |
 | `e2e` | Après `qualite` | Application démarrée, données de démonstration, parcours complet dans Chrome ; captures conservées | Une vérification échoue |
-| `image` | Après `e2e` | Construction de l'image ; **démarrage de cette image** sur une base de test et parcours complet contre elle ; puis publication sur le registre GHCR, étiquetée avec l'identifiant du commit, avec son empreinte (branche `main`) | Construction, démarrage ou parcours en échec |
-| `deploiement` | Après `image`, branche `main`, seulement si la variable `DEPLOY_ENABLED` vaut « true » | Approbation dans l'environnement GitHub « production » (GitHub, s. d.), puis connexion SSH à un hôte vérifié : téléchargement de l'image du commit, redémarrage et contrôle de santé | Connexion SSH ou contrôle de santé en échec (l'erreur arrête l'étape) |
+| `image` | Après `e2e` | Construction de l'image (la version y est inscrite) ; **démarrage de cette image** et parcours complet contre elle ; publication sur le registre GHCR avec l'identifiant du commit, et le numéro de version pour une étiquette | Construction, démarrage ou parcours en échec |
+| `deploiement` | Après `image`, **uniquement pour une étiquette `v*.*.*`** | Contrôle que l'étiquette pointe sur un commit de `main` ; connexion SSH (empreinte du serveur vérifiée) ; téléchargement de l'image de la version, redémarrage, contrôle de santé ; puis vérifications depuis Internet | SSH, santé ou une vérification publique en échec, dont une ancienne version encore en ligne |
 
-**Traçabilité.** L'image porte l'identifiant du commit. C'est **cette** image qui est démarrée et testée par le parcours complet, puis publiée ; elle serait ensuite déployée sans être reconstruite. Dans la version de prélecture, le parcours du pipeline testait le serveur de développement et non l'image : l'étape `image` a été modifiée pour tester l'artefact publié.
+**Vérifications après déploiement.** Depuis Internet, en HTTPS, le pipeline vérifie : le contrôle de santé et la base de données ; **la version en ligne**, qui doit être celle de l'étiquette ; l'interface ; le refus de l'espace marchand sans connexion (401) ; un reçu inexistant (404) ; l'en-tête HTTPS strict (HSTS). Si l'ancienne version répond encore, l'étape échoue.
 
-**Secrets.** Les secrets du déploiement (adresse du serveur, clé SSH, empreinte attendue du serveur) sont stockés dans les secrets GitHub ; ceux de l'application, dans le fichier `.env` du serveur. Aucun secret n'est dans le dépôt ni dans les journaux. Les étapes `e2e` et `image` génèrent leurs propres secrets jetables. La configuration du pipeline, sans secret, figure en annexe H.
+**Traçabilité.** Le lien est complet entre l'étiquette, le commit, l'image, son empreinte et la version affichée par `/api/health`. L'image déployée est **celle qui a été testée** par le parcours complet, sans être reconstruite.
 
-**Prérequis du serveur.** L'étape `deploiement` ne transfère aucun fichier : elle suppose un serveur préparé une fois à la main. Il faut un utilisateur `deploy` sans mot de passe, membre du groupe `docker` et sans droits d'administration. Il faut aussi un dossier `/opt/fayeeku` contenant `docker-compose.yml` et le `.env` de production. Le serveur doit pouvoir lire l'image sur GHCR (paquet public, ou identification en lecture seule). Enfin, l'environnement GitHub « production » doit être configuré avec au moins une personne d'approbation (`docs/deploiement.md`, § 5).
+**Secrets.** Les secrets du déploiement (adresse du serveur, clé SSH dédiée de l'utilisateur `deploy`, empreinte attendue du serveur) sont stockés dans l'environnement GitHub « preprod », qui n'accepte que les étiquettes de version. Ceux de l'application sont dans le fichier `.env` du serveur, écrit par Ansible depuis le coffre chiffré. Les étapes `e2e` et `image` génèrent leurs propres secrets jetables. Aucun secret n'est dans le dépôt ni dans les journaux. La configuration du pipeline figure en annexe H.
 
 ### 8.3 Mise en production et exploitation
 
-**Procédure de déploiement.**
+**Procédure de mise en ligne d'une version.**
 
-1. Sur le serveur, le dossier `/opt/fayeeku` contient `docker-compose.yml` et un `.env` de production : secrets générés, mode production, paiements réels, date simulée désactivée, adresse publique.
-2. Faire une sauvegarde avant toute mise à jour (`scripts/backup.sh`).
-3. Mettre à jour vers l'image du commit à déployer. Les migrations s'appliquent au démarrage.
-4. Vérifier :
-   - le contrôle de santé (`/api/health`) ;
-   - la connexion avec un compte de test ;
-   - l'ouverture d'une page de paiement.
+1. Vérifier que le commit à livrer est sur `main` et que son pipeline est vert.
+2. Créer et envoyer l'étiquette : `git tag -a v1.1.0 -m "…"` puis `git push origin v1.1.0`.
+3. Le pipeline reteste, publie l'image `:v1.1.0`, la déploie et vérifie l'adresse publique (environ 6 minutes).
+4. Pour la production réelle, s'y ajoutent : une sauvegarde avant la mise à jour (`scripts/backup.sh`) et l'approbation dans l'environnement « production ».
 
 **Retour arrière.**
 
-- Si la version ne contient pas de migration, il suffit de relancer l'image précédente.
-- Les migrations Prisma ne s'annulent pas automatiquement. La règle retenue est donc de n'écrire que des migrations **additives** : on ajoute des colonnes et des tables, on n'en supprime pas dans la même version. La version précédente reste ainsi compatible avec la base. Les trois migrations ajoutées après la migration initiale respectent cette règle, y compris celle du 20 décembre (une valeur d'état et deux colonnes).
-- En dernier recours, on restaure la sauvegarde de l'étape 2, avec la perte des écritures intervenues depuis.
+- Il suffit de redéployer l'étiquette précédente.
+- Les migrations Prisma ne s'annulent pas automatiquement. La règle retenue est donc de n'écrire que des migrations **additives** : on ajoute des colonnes et des tables, on n'en supprime pas dans la même version. La version précédente reste ainsi compatible avec la base. Les trois migrations ajoutées après la migration initiale respectent cette règle.
+- En dernier recours, on restaure la dernière sauvegarde, avec la perte des écritures intervenues depuis.
 
-Tableau: Supervision prévue
-| Quoi | Comment |
-|---|---|
-| Disponibilité | Contrôle de santé Docker et sonde externe sur `/api/health`. Docker redémarre un conteneur qui s'arrête, mais pas un conteneur seulement marqué « en mauvaise santé » (Docker, s. d.) : c'est la sonde externe qui alerte, le redémarrage reste manuel |
-| Erreurs | Journaux du conteneur ; erreurs serveur journalisées avec la route concernée |
-| Cycle de facturation | Trace à chaque exécution horaire ; entrée dans le journal d'audit |
-| Tentatives de fraude | Notifications de paiement refusées tracées dans le journal d'audit |
-| Sauvegardes | Tâche quotidienne ; test de restauration mensuel |
+Tableau: Supervision
+| Quoi | En préproduction (réalisé) | En production (prévu) |
+|---|---|---|
+| Disponibilité | Contrôles de santé Docker ; vérifications publiques à chaque déploiement | Sonde externe sur `/api/health` avec alerte. Docker ne redémarre pas un conteneur seulement « en mauvaise santé » (Docker, s. d.) : le redémarrage reste manuel |
+| Erreurs | Journaux des conteneurs (taille limitée) et de Caddy | Idem, centralisés |
+| Cycle de facturation | Trace horaire ; entrée dans le journal d'audit | Idem |
+| Tentatives de fraude | Notifications refusées tracées dans le journal d'audit | Idem |
+| Sauvegardes | Non programmées (données fictives) | Tâche quotidienne ; test de restauration mensuel |
 
-**Responsabilités et limites de disponibilité.** Avec un seul serveur, une panne de la machine rend le service indisponible jusqu'à sa remise en route ou sa reconstruction à partir de la dernière sauvegarde. Cette limite est acceptable pour un lancement. Elle devra être levée quand le volume le justifiera, par exemple avec une base de données managée et un second serveur. Au lancement, l'exploitation est assurée par l'étudiant. Le délai de rétablissement visé est de 24 heures, avec une perte de données limitée à la dernière sauvegarde quotidienne.
+**Responsabilités et limites de disponibilité.** Avec un seul serveur, une panne de la machine rend le service indisponible jusqu'à sa remise en route. Grâce à Terraform et Ansible, un serveur neuf se reconstruit en quelques minutes ; les données reviennent de la dernière sauvegarde. Cette limite est acceptable pour un lancement. L'exploitation est assurée par l'étudiant. Le délai de rétablissement visé est de 24 heures, avec une perte de données limitée à la dernière sauvegarde quotidienne.
 
-**Sauvegardes, clé de chiffrement et reprise.** Les sauvegardes de la base sont faites chaque nuit et gardées 14 jours sur le serveur ; l'option de l'hébergeur conserve en plus 7 copies quotidiennes du serveur entier, hors de celui-ci. L'objectif de reprise est de 24 heures, avec au plus 24 heures d'écritures perdues. La clé `APP_ENCRYPTION_KEY`, indispensable pour relire les clés Wave chiffrées des marchands, n'est pas dans la sauvegarde : elle est conservée à part, dans un gestionnaire de secrets. Seule la restauration de la base a été exercée (section 7.5) ; la reconstruction complète d'un serveur ne l'a pas été.
+**Sauvegardes, clé de chiffrement et reprise.** En production, les sauvegardes de la base seront faites chaque nuit et gardées 14 jours sur le serveur ; l'option de l'hébergeur conservera en plus 7 copies quotidiennes du serveur entier. La clé `APP_ENCRYPTION_KEY`, indispensable pour relire les clés Wave chiffrées des marchands, n'est pas dans la sauvegarde : elle est conservée à part. Seule la restauration de la base a été exercée (section 7.5).
+
+**Évolution à grande échelle.** Quand le nombre de marchands le justifiera, l'architecture pourra évoluer vers plusieurs serveurs : Kubernetes, Argo CD pour un déploiement piloté par Git, base de données répliquée, coffre de secrets, supervision complète. Ce schéma est une perspective, pas une réalisation.
+
+---paysage
+![Architecture cible à grande échelle, proposée en perspective (réalisation personnelle)](docs/schemas/architecture-cible-mature.png)
+---portrait
 
 ### 8.4 Éléments fournis pour le déploiement
 
 Tableau: Éléments attendus pour le déploiement et état
 | Élément attendu | État |
 |---|---|
-| Schéma cloud | Fourni (diagramme de déploiement) |
-| Guide de déploiement | Fourni (section 8.3 et annexe F) |
+| Schéma cloud | Fourni : architecture actuelle (préproduction AWS), architecture cible de production, architecture à grande échelle |
+| Guide de déploiement | Fourni : sections 8.1 à 8.3, annexe F, `docs/deploiement-aws.md` |
 | Configuration du pipeline sans secret | Fournie (annexe H) |
-| Preuve d'une exécution du pipeline avec son statut | Fournie : exécution n° 50650306908 du 20 décembre 2026, réussie (qualité, parcours, image testée et publiée) ; déploiement ignoré, car désactivé |
-| Identifiant de la version déployée | **Non disponible** : pas encore déployé |
-| Tests après déploiement | Exécutés contre l'image de production, en local (21/21) et dans le pipeline (étape `image`) ; pas de déploiement public |
-| Procédure de retour arrière | Fournie (section 8.3) |
-| Chiffrage du cloud | Chapitre 5 : environ 176 532 FCFA sur 12 mois (182 884 FCFA la première année avec le domaine) |
+| Preuve d'une exécution du pipeline avec son statut | Fournie : exécution n° 51337486298 du 23 décembre 2026, réussie (4 étapes sur 4) |
+| Identifiant de la version déployée | **v1.0.0** = commit `a329e85`, image `ghcr.io/fadilops44/fayeeku:v1.0.0`, empreinte `sha256:0f54f24b…` |
+| Tests après déploiement | Réussis depuis Internet : santé et base, version en ligne = v1.0.0, interface, 401 sans connexion, 404, HSTS |
+| Procédure de retour arrière | Fournie (section 8.3) : redéployer l'étiquette précédente |
+| Chiffrage du cloud | Préproduction : 0 FCFA (crédits AWS). Production : environ 176 532 FCFA sur 12 mois (182 884 FCFA la première année avec le domaine), chapitre 5 |
 
 ### 8.5 Pipeline agentique
 

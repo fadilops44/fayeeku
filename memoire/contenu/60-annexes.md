@@ -120,7 +120,7 @@ Tableau: Suivi des réserves de la prélecture
 | R07 (P1) Résultat de T-31 | Essai refait dans des conditions contrôlées (compteur vide, une adresse) ; test d'intégration ajouté ; limites (redémarrage, adresse partagée, proxy) | §§ 7.3, 7.4 | 60 × 200 puis 10 × 429 ; journal horodaté |
 | R08 (P2) Défaillances | Tests de cycles simultanés, notification tardive, renouvellements de session simultanés, cloisonnement des messages ; deux défauts trouvés et corrigés | §§ 7.6, 7.7 | T-57, T-59, T-62 à T-64 ; A-14, A-15 |
 | R09 (P2) Restauration et risques acceptés | Comparaison du contenu (empreintes, montants, relations) ; clé de chiffrement conservée à part ; 14 jours, 7 copies et 24 h reliés ; failles restantes identifiées | §§ 4.5, 7.5, 8.3 | 19 contrôles identiques ; audit du 20 déc. |
-| R10 (P1) Livraison | Pipeline corrigé : échecs explicites, image testée avant publication, SSH vérifié et erreurs propagées ; déploiement désactivé tant qu'aucun serveur n'existe ; prérequis du serveur décrits | §§ 8.2, 8.4 ; annexe H | Exécution n° 50650306908 réussie le 20 déc. ; déploiement « écrit, non exécuté » (désactivé) |
+| R10 (P1) Livraison | Pipeline corrigé : échecs explicites, image testée avant publication, SSH vérifié et erreurs propagées ; serveur créé par Terraform et configuré par Ansible ; déploiement par étiquette de version, vérifié depuis Internet | §§ 8.1 à 8.4 ; annexe H | Exécution n° 50650306908 réussie le 20 déc. ; préproduction en ligne : v1.0.0 déployée le 23 déc. (exécution n° 51337486298) |
 | R11 (P2) Cible d'exploitation et QR code | Préproduction et proxy (Caddy) retenus ; limite du contrôle de santé ; numéro de test avec accord ; vidéo de secours | §§ 8.1, 8.3 ; annexe G | Vidéo du 18 déc. |
 | R12 (P2) Pipeline agentique | Autorisations réelles et limites ; trace d'un cycle complet ; cas d'évaluation définis à l'avance (dont un non exécuté) ; origine des anomalies ; protocole de vérification humaine | § 8.5 | `docs/pipeline-agentique.md` ; trois vérifications manuelles faites par l'étudiant le 22 déc. 2026, toutes conformes (tableau ci-dessous) |
 | R13 (P2) Déclaration et identifiants | Déclaration datée et signée ; modèle vérifié sur les commits ; versions relevées par commande | Annexes A et B | `versions.txt` |
@@ -294,10 +294,11 @@ Fichier `.github/workflows/ci.yml` du dépôt. Les secrets sont lus depuis les s
 #  1. qualite   : types, tests unitaires et d'intégration (PostgreSQL réel), construction, audit
 #  2. e2e       : application démarrée + parcours complet dans Chrome
 #  3. image     : construction de l'image Docker, démarrage de CETTE image et parcours complet
-#                 contre elle, puis publication sur GHCR (branche main uniquement)
-#  4. deploiement : livraison avec validation humaine (environnement « production »).
-#                 Désactivé tant que la variable de dépôt DEPLOY_ENABLED ne vaut pas « true » :
-#                 aucun serveur de production n'existe encore (voir docs/deploiement.md).
+#                 contre elle, puis publication sur GHCR (main et étiquettes de version)
+#  4. deploiement : uniquement pour une étiquette v*.*.* posée sur main : mise en ligne automatique
+#                 sur la préproduction AWS (environnement « preprod »), puis vérifications depuis
+#                 Internet. Serveur créé par Terraform, configuré par Ansible (docs/deploiement-aws.md).
+#                 Une future production utiliserait l'environnement « production » (approbation).
 #
 # Un échec à n'importe quelle étape bloque les suivantes.
 
@@ -306,6 +307,8 @@ name: CI
 on:
   push:
     branches: [main, develop]
+    # Une étiquette de version (v1.0.0, v1.2.3…) déclenche la mise en ligne ; un simple push ne déploie pas
+    tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
 
@@ -428,7 +431,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Construction de l'image
-        run: docker build -t "${IMAGE,,}" .
+        # Version affichée par /api/health : l'étiquette (v1.2.3) pour une version, sinon le commit
+        run: docker build --build-arg APP_VERSION=${{ github.ref_type == 'tag' && github.ref_name || github.sha }} -t "${IMAGE,,}" .
       - name: Configuration de test (secrets générés pour ce job)
         run: |
           cp .env.example .env
@@ -460,26 +464,47 @@ jobs:
           path: |
             image-captures
             image.log
-      - name: Publication sur GHCR (main uniquement), avec l'empreinte (digest) publiée
-        if: github.ref == 'refs/heads/main'
+      - name: Publication sur GHCR (main et versions étiquetées), avec l'empreinte (digest) publiée
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           docker push "${IMAGE,,}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            docker tag "${IMAGE,,}" "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+            docker push "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+            echo "Version publiée : ${GITHUB_REF_NAME} (commit ${GITHUB_SHA})" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           echo "Empreinte : $(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE,,}")" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploiement:
-    name: Déploiement en production
+    name: Déploiement de la version en préproduction
     needs: image
-    # Pas de serveur de production pour l'instant : le job ne tourne que si DEPLOY_ENABLED=true
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    # Seulement pour une étiquette de version (v1.2.3), et si DEPLOY_ENABLED=true (serveur AWS créé par
+    # Terraform, configuré par Ansible). Un push ordinaire est testé mais jamais déployé.
+    if: startsWith(github.ref, 'refs/tags/v') && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # L'environnement « production » doit exiger l'approbation d'une personne autorisée (réglage GitHub)
-    environment: production
+    # Préproduction : déploiement automatique dès que la version est testée. Une future production utiliserait
+    # l'environnement GitHub « production », qui exige une approbation humaine.
+    concurrency: { group: deploiement-preprod, cancel-in-progress: false }
+    environment:
+      name: preprod
+      url: ${{ vars.PROD_URL }}
     steps:
       # Prérequis sur le serveur (docs/deploiement.md) : utilisateur « deploy » membre du groupe docker,
       # dossier /opt/fayeeku contenant docker-compose.yml et .env (jamais dans le dépôt),
       # accès en lecture à GHCR si le paquet est privé (docker login fait une fois sur le serveur).
-      - name: Déploiement de la version ${{ github.sha }} sur le serveur
+      # Refuse une étiquette posée sur un commit qui n'est pas dans main (branche non relue, essai local…)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Contrôle — la version étiquetée appartient à main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::L'étiquette ${GITHUB_REF_NAME} ne pointe pas sur un commit de main"; exit 1; }
+          echo "Version ${GITHUB_REF_NAME} = commit ${GITHUB_SHA}, présent dans main" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Déploiement de la version ${{ github.ref_name }} sur le serveur
         env:
           SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
           SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
@@ -490,18 +515,50 @@ jobs:
           echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           install -m 600 /dev/null key && echo "$SSH_KEY" > key
           trap 'rm -f key' EXIT
-          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
           ssh -i key -o StrictHostKeyChecking=yes deploy@"$SSH_HOST" bash -s -- "$IMAGE" <<'DEPLOY'
           set -euo pipefail
           cd /opt/fayeeku
           export FAYEEKU_IMAGE="$1"
           docker compose pull app
           docker compose --profile app up -d
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4100/api/health && exit 0; sleep 2; done
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:4100/api/health; then
+              echo
+              echo "Version déployée : $(docker inspect --format '{{.Config.Image}}' fayeeku_app)"
+              echo "Empreinte : $(docker image inspect --format '{{index .RepoDigests 0}}' "$FAYEEKU_IMAGE")"
+              exit 0
+            fi
+            sleep 2
+          done
           echo "Contrôle de santé en échec après le déploiement de $FAYEEKU_IMAGE" >&2
           docker compose logs --tail 100 app >&2
           exit 1
           DEPLOY
+
+      # Tests après déploiement, depuis Internet, sur l'adresse publique en HTTPS
+      - name: Vérifications après déploiement (adresse publique)
+        env:
+          PROD_URL: ${{ vars.PROD_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$PROD_URL"
+          echo "## Vérifications après déploiement — $PROD_URL" >> "$GITHUB_STEP_SUMMARY"
+          check() {
+            local code; code=$(curl -s -o /tmp/r -w '%{http_code}' "$PROD_URL$1")
+            echo "- \`$1\` : HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$code" = "$2" ]
+          }
+          check /api/health 200
+          grep -q '"database":"ok"' /tmp/r
+          grep -q "\"version\":\"$GITHUB_REF_NAME\"" /tmp/r || { echo "::error::La version en ligne n'est pas $GITHUB_REF_NAME"; cat /tmp/r; exit 1; }
+          echo "- Version en ligne = $GITHUB_REF_NAME (commit $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          check / 200
+          grep -qi '<div id="root">' /tmp/r
+          check /api/merchant/overview 401   # espace marchand refusé sans connexion
+          check /api/receipts/jeton-inexistant 404
+          curl -sI "$PROD_URL" | grep -qi '^strict-transport-security' && echo "- En-tête HSTS présent" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Toutes les vérifications après déploiement sont réussies."
 ```
 
 ---saut

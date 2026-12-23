@@ -17,13 +17,13 @@ Tableau: Bilan des objectifs spécifiques
 | OS-2 Lien de paiement et enregistrement sûr | Paiement de bout en bout réussi avec le simulateur ; notifications signées, appliquées une seule fois (T-13, T-16) | Atteint en démonstration ; **paiement Wave réel non testé** |
 | OS-3 Rappels et gestion des impayés | Rappels préparés une seule fois ; suspension seulement après une relance déclarée envoyée ; réactivation (T-18, T-21, T-54 à T-56) | Atteint ; la réception des messages n'est pas vérifiable |
 | OS-4 Situations du terrain | Espèces, reçus vérifiables, versements partiels, annulation tracée (T-41 à T-53) | Atteint techniquement ; besoin non encore confirmé par un utilisateur |
-| OS-5 Sécurité, tests, déploiement | Exigences de sécurité vérifiées par des tests ; p95 de 122 ms en local ; restauration vérifiée sur le contenu ; image de production testée | Partiellement atteint : pipeline exécuté avec succès, mais déploiement non réalisé, pas de mise en ligne |
+| OS-5 Sécurité, tests, déploiement | Exigences de sécurité vérifiées par des tests ; p95 de 122 ms en local ; restauration vérifiée sur le contenu ; image de production testée ; préproduction en ligne, déployée par le pipeline et vérifiée depuis Internet (v1.0.0) | Atteint pour la préproduction ; production réelle pas encore réalisée |
 
 **Écarts.** Trois écarts séparent le résultat obtenu du résultat attendu :
 
 - le paiement Wave réel n'a pas été testé, faute de compte marchand ;
 - Orange Money est simulé, faute de documentation officielle accessible ;
-- l'application n'est pas encore déployée sur un serveur public.
+- la version en ligne est une préproduction (données fictives, paiements simulés) : la production réelle n'est pas encore ouverte.
 
 Ces écarts tiennent à des dépendances externes et au délai. Ils ne remettent pas en cause la conception : le code Wave suit la documentation officielle, et l'interface commune des fournisseurs permet d'ajouter Orange Money sans modifier le reste du système.
 
@@ -36,7 +36,7 @@ Ces écarts tiennent à des dépendances externes et au délai. Ils ne remettent
 
 **Perspectives.** Les perspectives sont classées par priorité.
 
-1. **Mise en ligne** sur un serveur public en HTTPS et première exécution du pipeline CI/CD. C'est indispensable pour que les liens de paiement et les QR codes fonctionnent depuis un téléphone.
+1. **Passage en production** sur le serveur cible, avec un domaine propre, des sauvegardes programmées, une sonde de disponibilité et l'approbation humaine avant chaque mise en production. La préproduction en ligne depuis le 23 décembre 2026 sert de base : mêmes outils (Terraform, Ansible, pipeline par étiquette de version).
 2. **Paiement Wave réel**, avec un compte Wave Business, puis intégration d'Orange Money dès qu'une documentation officielle est accessible.
 3. **Envoi automatique des rappels** par l'API WhatsApp Business, qui est payante et soumise à validation, avec un SMS de secours pour les membres sans WhatsApp.
 4. **Fonctions envisagées pour le terrain**, à confirmer par l'enquête auprès des marchands :

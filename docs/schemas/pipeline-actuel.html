@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Pipeline actuel Fayeeku</title>
+<link rel="stylesheet" href="commun.css">
+<style> body { width:2440px; height:1100px; } </style></head><body>
+<h1><span>Fayeeku</span> — pipeline CI/CD actuel (GitHub Actions)</h1>
+<div class="sub">Réellement exécuté : chaque push est testé ; seule une étiquette de version (v1.2.3) posée sur main est mise en ligne, automatiquement, puis vérifiée depuis Internet.</div>
+
+<div class="z zs" style="left:40px;top:135px;width:300px;height:615px"><div class="t">Déclenchement</div></div>
+<div class="b pill src" id="dev" style="left:70px;top:175px;width:240px;height:62px"><b>👨‍💻 Développeur</b></div>
+<div class="b src" id="repo" style="left:70px;top:285px;width:240px;height:120px"><b>Dépôt GitHub</b><small>fadilops44/fayeeku<br>code · Dockerfile · ci.yml</small></div>
+<div class="b src" id="trig" style="left:70px;top:450px;width:240px;height:270px"><b>Événements</b><small>push sur main ou develop · PR<br>→ jobs 1 à 3 (tests seulement)<br><br><b style="display:inline;font-size:15px">git tag v1.0.0</b> + push de l'étiquette<br>→ jobs 1 à 4 : <b style="display:inline;font-size:15px">mise en ligne</b><br><br>Un simple push ne déploie jamais</small></div>
+
+<div class="z za" style="left:375px;top:135px;width:1520px;height:615px"><div class="t">GitHub Actions — workflow « CI » (.github/workflows/ci.yml) — chaque job attend la réussite du précédent</div></div>
+
+<div class="job" id="j1" style="left:400px;top:180px;width:345px;height:545px">
+  <h3><i>1</i>Qualité et tests</h3><span class="tag">PostgreSQL 16</span>
+  <ol>
+    <li>Installation (npm ci)</li>
+    <li>Vérification des types<small>TypeScript, sans erreur</small></li>
+    <li>Tests unitaires et d'intégration<small>67 tests sur une vraie base PostgreSQL</small></li>
+    <li>Construction de l'interface<small>Vite</small></li>
+    <li>Audit des dépendances<small>npm audit, failles critiques</small></li>
+  </ol>
+  <div class="stop">Bloque si : erreur de type, test en échec, construction impossible, faille critique</div>
+</div>
+<div class="job" id="j2" style="left:770px;top:180px;width:345px;height:545px">
+  <h3><i>2</i>Parcours de bout en bout</h3>
+  <ol>
+    <li>Secrets jetables générés pour le job</li>
+    <li>Base migrée + données fictives</li>
+    <li>Application démarrée</li>
+    <li>Parcours complet dans Chrome<small>21 vérifications : connexion, membres, échéances, paiement simulé, reçu, relances…</small></li>
+    <li>Captures et journal conservés<small>artefact de l'exécution</small></li>
+  </ol>
+  <div class="stop">Bloque si : une des 21 vérifications échoue</div>
+</div>
+<div class="job" id="j3" style="left:1140px;top:180px;width:345px;height:545px">
+  <h3><i>3</i>Image Docker testée</h3>
+  <ol>
+    <li>Construction de l'image<small>version = étiquette, sinon commit (APP_VERSION)</small></li>
+    <li>Démarrage de cette image<small>elle applique elle-même les migrations</small></li>
+    <li>Parcours complet contre l'image<small>les mêmes 21 vérifications</small></li>
+    <li>Publication sur GHCR<small>:commit, et :v1.2.3 pour une version ; empreinte affichée</small></li>
+  </ol>
+  <div class="stop">Bloque si : construction, démarrage ou parcours en échec. On publie l'image testée, sans la reconstruire</div>
+</div>
+<div class="job dep" id="j4" style="left:1510px;top:180px;width:360px;height:545px">
+  <h3><i>4</i>Déploiement (étiquette v*)</h3>
+  <ol>
+    <li>Contrôle : l'étiquette pointe sur main</li>
+    <li>SSH « deploy » + image :v1.2.3<small>clé dédiée, empreinte du serveur vérifiée</small></li>
+    <li>Redémarrage + contrôle de santé<small>version et empreinte affichées</small></li>
+    <li>Vérifications depuis Internet (HTTPS)<small>santé 200 · version = étiquette · interface 200 · espace marchand sans connexion 401 · reçu inconnu 404 · HSTS</small></li>
+  </ol>
+  <div class="stop">Bloque si : SSH, santé ou une vérification publique échoue (dont une ancienne version encore en ligne)</div>
+</div>
+
+<div class="b data db" id="ghcr" style="left:1955px;top:180px;width:440px;height:115px"><b>GHCR — registre d'images</b><small>ghcr.io/fadilops44/fayeeku:&lt;commit&gt;<br>empreinte sha256 publiée</small></div>
+<div class="b app" id="srv" style="left:1955px;top:385px;width:440px;height:150px"><b>Serveur AWS — préproduction</b><small>EC2 Stockholm · Caddy HTTPS<br>app + PostgreSQL + Redis (Docker Compose)<br>créé par Terraform, configuré par Ansible</small></div>
+<div class="b ext" id="pub" style="left:1955px;top:615px;width:440px;height:110px"><b>🌍 https://16-171-91-56.sslip.io</b><small>adresse publique testée par le job 4</small></div>
+
+<div class="card" style="left:40px;top:800px;width:740px;height:265px;border-color:#A82D55">
+  <h4>Règles de passage</h4>
+  <ul>
+    <li><b>Préproduction</b> (environnement « preprod ») : déploiement <b>automatique</b>, accepté <b>uniquement pour une étiquette v*.*.*</b> posée sur main.</li>
+    <li><b>Production</b> (environnement « production ») : prête, <b>approbation obligatoire</b> du propriétaire du dépôt ; non utilisée tant qu'il n'y a pas de vraie production.</li>
+    <li>Interrupteur général : variable <code>DEPLOY_ENABLED=true</code>.</li>
+    <li>Retour arrière : redéployer l'étiquette précédente. Deux déploiements ne se chevauchent jamais.</li>
+  </ul>
+</div>
+<div class="card" style="left:820px;top:800px;width:780px;height:265px;border-color:#3b6fd8">
+  <h4>Traçabilité de bout en bout</h4>
+  <div style="font-size:18px;margin:10px 0 12px;text-align:center"><b>v1.0.0</b> → <b>commit</b> → <b>image :v1.0.0</b> → <b>empreinte</b> → <b>/api/health</b></div>
+  <ul>
+    <li>L'image publiée est <b>celle qui a été testée</b> (job 3), jamais reconstruite.</li>
+    <li>Le job 4 refuse de passer au vert si la version en ligne n'est pas l'étiquette déployée.</li>
+    <li>Secrets : générés à la volée pour les tests ; secrets SSH dans l'environnement « preprod » ; aucun secret dans le dépôt ni dans les journaux.</li>
+  </ul>
+</div>
+<div class="card" style="left:1640px;top:800px;width:755px;height:265px;border-color:#2b9a5a">
+  <h4>Mise en ligne réelle de v1.0.0 — exécution n° 51337486298, 23 déc.</h4>
+  <ul>
+    <li><span class="ok">✓</span> Qualité et tests : <b>67 / 67</b></li>
+    <li><span class="ok">✓</span> Parcours de bout en bout : <b>21 / 21</b></li>
+    <li><span class="ok">✓</span> Image testée puis publiée : <b>21 / 21</b> contre l'image</li>
+    <li><span class="ok">✓</span> Déploiement : <code>v1.0.0</code> (commit <code>a329e85</code>, présent dans main) en ligne, empreinte <code>sha256:0f54f24b…</code>, vérifications publiques réussies</li>
+    <li>De l'étiquette à la version en ligne : <b>moins de 6 minutes</b>. Le push du même commit : testé, <b>non déployé</b>.</li>
+  </ul>
+</div>
+
+<svg id="s" width="2440" height="1100"></svg>
+<script src="fleches.js"></script>
+<script>
+link([P('dev','b'), P('repo','t')], { label:'git push', anchor:'start', dx:10 });
+link([P('repo','b'), P('trig','t')]);
+link([P('repo','r'), [372, P('repo','r')[1]], [372, P('j1','l',0.2)[1]], P('j1','l',0.2)], { orange:true });
+link([P('j1','r',0.12), P('j2','l',0.12)], { orange:true });
+link([P('j2','r',0.12), P('j3','l',0.12)], { orange:true });
+link([P('j3','r',0.12), P('j4','l',0.12)], { orange:true });
+link([P('j3','t',0.75), [P('j3','t',0.75)[0], 155], [1925, 155], [1925, P('ghcr','l',0.4)[1]], P('ghcr','l',0.4)], { orange:true, label:'docker push :commit · :v1.2.3', lp:0.75, dy:-13 });
+link([P('ghcr','b'), P('srv','t')], { label:'docker compose pull', anchor:'start', dx:12 });
+link([P('j4','r',0.514), P('srv','l',0.5)], { red:true, label:'SSH deploy@', dy:-14 });
+link([P('j4','r',0.9), P('pub','l',0.5)], { red:true, label:'vérifications HTTPS', dy:-14 });
+link([P('srv','b'), P('pub','t')], { label:'sert', anchor:'start', dx:12 });
+</script>
+</body></html>

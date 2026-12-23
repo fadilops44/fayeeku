@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Architecture mature Fayeeku</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:2720px; height:1240px; background:#fff; font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; color:#1d1d24; position:relative; overflow:hidden; }
+  .z { position:absolute; border:2px solid; border-radius:14px; }
+  .z > .t { position:absolute; top:-15px; left:18px; background:#fff; padding:2px 10px; font-weight:800; font-size:20px; letter-spacing:.01em; white-space:nowrap; }
+  .b { position:absolute; border:2px solid; border-radius:10px; padding:8px 12px; display:flex; flex-direction:column; justify-content:center; text-align:center; font-size:17px; line-height:1.25; background:#fff; }
+  .b b { font-size:19px; display:block; margin-bottom:2px; }
+  .b small { color:#555; font-size:15px; }
+  .pill { border-radius:40px; }
+  .db { border-radius:10px / 22px; }
+  .src  { border-color:#3b6fd8; background:#eef4ff; }
+  .ci   { border-color:#e08a00; background:#fff4e5; }
+  .iac  { border-color:#7a4fd8; background:#f1ecff; }
+  .app  { border-color:#A82D55; background:#fdeef3; }
+  .data { border-color:#2b9a5a; background:#e9f8ef; }
+  .plat { border-color:#6b6b78; background:#f4f4f6; }
+  .ext  { border-color:#999; border-style:dashed; background:#fff; }
+  .zs { border-color:#3b6fd8; } .zs > .t { color:#3b6fd8; }
+  .zc { border-color:#e08a00; } .zc > .t { color:#c07500; }
+  .zi { border-color:#7a4fd8; } .zi > .t { color:#7a4fd8; }
+  .zh { border-color:#d50c2d; border-style:dashed; background:#fffafa; } .zh > .t { color:#d50c2d; }
+  .zk { border-color:#326ce5; background:#fbfcff; } .zk > .t { color:#326ce5; }
+  .zn { border-color:#A82D55; border-style:dashed; } .zn > .t { color:#A82D55; font-size:17px; }
+  .zd { border-color:#2b9a5a; border-style:dashed; } .zd > .t { color:#2b9a5a; font-size:17px; }
+  .zp { border-color:#6b6b78; border-style:dashed; } .zp > .t { color:#555; font-size:17px; }
+  h1 { position:absolute; left:40px; top:22px; font-size:34px; font-weight:800; }
+  h1 span { color:#A82D55; }
+  .sub { position:absolute; left:40px; top:68px; font-size:19px; color:#555; }
+  svg { position:absolute; inset:0; pointer-events:none; }
+  .lab { font-size:15px; font-weight:600; fill:#333; paint-order:stroke; stroke:#fff; stroke-width:6px; stroke-linejoin:round; }
+  .num { fill:#A82D55; } .numt { fill:#fff; font-weight:800; font-size:15px; }
+  .leg { position:absolute; font-size:17px; line-height:1.5; }
+  .leg li { list-style:none; padding-left:38px; position:relative; margin-bottom:3px; }
+  .leg li i { position:absolute; left:0; top:2px; width:26px; height:26px; border-radius:50%; background:#A82D55; color:#fff; font-style:normal; font-weight:800; font-size:15px; text-align:center; line-height:26px; }
+  .note { position:absolute; font-size:15px; color:#444; text-align:center; border:1.5px dashed #bbb; border-radius:8px; padding:10px; background:#fff; display:flex; align-items:center; justify-content:center; }
+</style></head><body>
+<h1><span>Fayeeku</span> — architecture de déploiement cible (production mature)</h1>
+<div class="sub">Tout est décrit dans Git : l'infrastructure (Terraform, Ansible), le code (Jenkins) et l'état des clusters (Argo CD). Personne ne modifie la production à la main.</div>
+
+<!-- ① Sources -->
+<div class="z zs" style="left:40px;top:125px;width:380px;height:560px"><div class="t">① Sources — GitHub</div></div>
+<div class="b pill src" id="dev" style="left:80px;top:160px;width:300px;height:62px"><b>👨‍💻 Développeur</b></div>
+<div class="b src" id="rapp" style="left:80px;top:265px;width:300px;height:105px"><b>Dépôt application</b><small>code · Dockerfile · Jenkinsfile<br>tests unitaires, intégration, e2e</small></div>
+<div class="b src" id="rgit" style="left:80px;top:545px;width:300px;height:105px"><b>Dépôt GitOps</b><small>charts Helm<br>valeurs préprod / prod</small></div>
+<div class="b src" id="rinf" style="left:80px;top:405px;width:300px;height:105px"><b>Dépôt infrastructure</b><small>modules Terraform<br>rôles Ansible</small></div>
+
+<!-- ② CI Jenkins -->
+<div class="z zc" style="left:460px;top:125px;width:430px;height:560px"><div class="t">② Intégration continue — Jenkins</div></div>
+<div class="b ci" id="c1" style="left:490px;top:160px;width:370px;height:84px"><b>Tests</b><small>types · lint · unitaires · intégration<br>(PostgreSQL éphémère)</small></div>
+<div class="b ci" id="c2" style="left:490px;top:263px;width:370px;height:84px"><b>Qualité et secrets</b><small>SonarQube (seuil bloquant) · gitleaks</small></div>
+<div class="b ci" id="c3" style="left:490px;top:366px;width:370px;height:84px"><b>Image + parcours complet</b><small>construction Kaniko · e2e contre l'image</small></div>
+<div class="b ci" id="c4" style="left:490px;top:469px;width:370px;height:84px"><b>Sécurité de la chaîne</b><small>failles Trivy · SBOM Syft · signature cosign</small></div>
+<div class="b ci" id="c5" style="left:490px;top:572px;width:370px;height:84px"><b>Publication</b><small>image → Harbor · tag → dépôt GitOps</small></div>
+
+<!-- ③ IaC -->
+<div class="z zi" style="left:40px;top:735px;width:850px;height:250px"><div class="t">③ Infrastructure as code</div></div>
+<div class="b iac" id="tf" style="left:75px;top:775px;width:370px;height:180px"><b>Terraform</b><small>crée : serveurs, réseau privé, pare-feu,<br>répartiteur de charge, DNS Cloudflare,<br>stockage objet<br>état distant chiffré · plan validé en revue</small></div>
+<div class="b iac" id="an" style="left:490px;top:775px;width:370px;height:180px"><b>Ansible</b><small>configure : durcissement du système,<br>SSH par clé, mises à jour, pare-feu local,<br>installation de Kubernetes (RKE2),<br>amorçage d'Argo CD</small></div>
+
+<!-- Légende -->
+<div class="leg" style="left:40px;top:1020px;width:850px">
+  <ul>
+    <li><i>1</i>Le développeur pousse son code : Jenkins teste, analyse, construit, signe l'image.</li>
+    <li><i>2</i>L'image signée part dans Harbor ; Jenkins écrit le nouveau numéro de version dans le dépôt GitOps.</li>
+    <li><i>3</i>Argo CD voit le changement : la préproduction est mise à jour seule.</li>
+    <li><i>4</i>Production : une proposition de modification approuvée par un humain, puis déploiement progressif.</li>
+    <li><i>5</i>Kyverno refuse toute image non signée ; les secrets viennent de Vault, jamais de Git.</li>
+    <li><i>6</i>Sauvegardes continues hors cluster ; alertes vers l'équipe d'exploitation.</li>
+  </ul>
+</div>
+
+<!-- Hetzner -->
+<div class="z zh" style="left:925px;top:215px;width:1460px;height:1000px"><div class="t">④ Hetzner Cloud — réseau privé, créé par Terraform, configuré par Ansible</div></div>
+
+<div class="z zk" style="left:950px;top:255px;width:400px;height:570px"><div class="t">Cluster outils (plateforme)</div></div>
+<div class="b plat" id="argo" style="left:975px;top:290px;width:350px;height:80px"><b>Argo CD</b><small>synchronise Git → clusters</small></div>
+<div class="b data db" id="harbor" style="left:975px;top:395px;width:350px;height:80px"><b>Harbor</b><small>registre d'images signées</small></div>
+<div class="b plat" id="vault" style="left:975px;top:500px;width:350px;height:80px"><b>Vault</b><small>coffre des secrets</small></div>
+<div class="b ci" id="jk" style="left:975px;top:605px;width:350px;height:80px"><b>Jenkins + SonarQube</b><small>contrôleur ; agents éphémères</small></div>
+<div class="b plat" id="graf" style="left:975px;top:710px;width:350px;height:80px"><b>Grafana + Alertmanager</b><small>tableaux de bord centralisés</small></div>
+
+<div class="z zk" style="left:950px;top:855px;width:400px;height:165px"><div class="t">Cluster préproduction</div></div>
+<div class="b app" id="pre" style="left:975px;top:892px;width:350px;height:105px"><b>Fayeeku préprod</b><small>mêmes modules, autres variables<br>données fictives · simulateur Wave</small></div>
+
+<div class="b data db" id="s3" style="left:950px;top:1050px;width:400px;height:135px"><b>Stockage objet (S3)</b><small>archives PostgreSQL (WAL)<br>sauvegardes Velero · état Terraform<br>chiffré, copie dans une 2ᵉ région</small></div>
+
+<div class="b plat" id="lb" style="left:1880px;top:240px;width:470px;height:64px"><b>Répartiteur de charge Hetzner</b></div>
+
+<div class="z zk" style="left:1385px;top:330px;width:975px;height:705px"><div class="t">Cluster production — 3 nœuds de contrôle + 3 nœuds de travail</div></div>
+<div class="b app" id="ing" style="left:1410px;top:365px;width:925px;height:56px"><b>Ingress NGINX + cert-manager</b><small>certificats Let's Encrypt renouvelés seuls</small></div>
+
+<div class="z zd" style="left:1410px;top:480px;width:450px;height:270px"><div class="t">Données</div></div>
+<div class="b data db" id="pg" style="left:1435px;top:515px;width:400px;height:100px"><b>PostgreSQL — CloudNativePG</b><small>1 primaire + 2 répliques · bascule auto<br>archivage continu (perte &lt; 5 min)</small></div>
+<div class="b data db" id="rd" style="left:1435px;top:635px;width:400px;height:95px"><b>Redis + Sentinel</b><small>file BullMQ · bascule auto</small></div>
+
+<div class="z zn" style="left:1885px;top:480px;width:450px;height:270px"><div class="t">Espace de noms fayeeku-prod</div></div>
+<div class="b app" id="api" style="left:1910px;top:515px;width:400px;height:100px"><b>API + interface</b><small>2 à 6 pods (HPA)<br>déploiement progressif (Argo Rollouts)</small></div>
+<div class="b app" id="wk" style="left:1910px;top:635px;width:400px;height:95px"><b>Workers BullMQ</b><small>cycle de facturation · relances<br>1 à 4 pods selon la file (KEDA)</small></div>
+
+<div class="z zp" style="left:1410px;top:775px;width:925px;height:235px"><div class="t">Services de plateforme</div></div>
+<div class="b plat" id="es" style="left:1430px;top:810px;width:435px;height:85px"><b>External Secrets</b><small>copie les secrets de Vault dans le cluster</small></div>
+<div class="b plat" id="kyv" style="left:1880px;top:810px;width:435px;height:85px"><b>Kyverno</b><small>refuse les images non signées ou non conformes</small></div>
+<div class="b plat" id="vel" style="left:1430px;top:910px;width:435px;height:85px"><b>Velero</b><small>sauvegarde des objets et volumes du cluster</small></div>
+<div class="b plat" id="obs" style="left:1880px;top:910px;width:435px;height:85px"><b>Prometheus · Loki · Tempo</b><small>métriques · journaux · traces (OpenTelemetry)</small></div>
+
+<div class="note" style="left:1385px;top:1060px;width:975px;height:125px">Pare-feu Hetzner : seul le port 443 (répartiteur) est ouvert sur Internet ; l'accès d'administration passe par un VPN (WireGuard).<br>Bases, Redis et API ne sont joignables que par le réseau privé. Objectifs : disponibilité 99,9 %, reprise &lt; 1 h, perte de données &lt; 5 min.</div>
+
+<!-- Hors Hetzner -->
+<div class="b pill ext" id="users" style="left:1385px;top:125px;width:380px;height:66px"><b>🌍 Marchands · membres · admin</b></div>
+<div class="b plat" id="cf" style="left:1880px;top:120px;width:470px;height:76px"><b>Cloudflare</b><small>DNS · pare-feu applicatif (WAF) · anti-DDoS</small></div>
+<div class="b ext" id="wave" style="left:2430px;top:515px;width:260px;height:100px"><b>API Wave</b><small>paiements</small></div>
+<div class="b ext" id="gem" style="left:2430px;top:635px;width:260px;height:95px"><b>API Gemini</b><small>analyses</small></div>
+<div class="b ext" id="alert" style="left:2430px;top:910px;width:260px;height:85px"><b>📟 Alertes</b><small>email · Slack · WhatsApp</small></div>
+<div class="b pill ext" id="ops" style="left:2430px;top:1050px;width:260px;height:80px"><b>🧑‍🔧 Exploitation</b><small>astreinte</small></div>
+
+<svg id="s" width="2720" height="1240">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#A82D55"/></marker>
+  </defs>
+</svg>
+<script>
+const svg = document.getElementById('s');
+const R = (id) => { const e = document.getElementById(id); return { x:e.offsetLeft, y:e.offsetTop, w:e.offsetWidth, h:e.offsetHeight }; };
+const P = (id, side, f = 0.5) => { const r = R(id);
+  return side === 'r' ? [r.x + r.w, r.y + r.h * f] : side === 'l' ? [r.x, r.y + r.h * f] : side === 't' ? [r.x + r.w * f, r.y] : [r.x + r.w * f, r.y + r.h]; };
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent = svg) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+// pts : liste de points (coude possible) ; opts : label, dash, red, num, lp (position du label 0..1 sur le segment le plus long)
+function link(pts, o = {}) {
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  el('path', { d, fill:'none', stroke: o.red ? '#A82D55' : '#555', 'stroke-width': o.red ? 3 : 2.2, 'stroke-dasharray': o.dash ? '7 6' : 'none', 'marker-end': `url(#${o.red ? 'ar' : 'a'})`, ...(o.both ? { 'marker-start': `url(#${o.red ? 'ar' : 'a'})` } : {}) });
+  let best = 0, bi = 0; for (let i = 1; i < pts.length; i++) { const L = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]); if (L > best) { best = L; bi = i; } }
+  const t = o.lp ?? 0.5; const a = pts[bi-1], b = pts[bi]; const mx = a[0] + (b[0]-a[0]) * t, my = a[1] + (b[1]-a[1]) * t;
+  if (o.label) o.label.split('\n').forEach((line, k, arr) => { const tx = el('text', { x: mx + (o.dx ?? 0), y: my + (o.dy ?? 0) + (k - (arr.length - 1) / 2) * 18 + 5, 'text-anchor': o.anchor ?? 'middle', class:'lab' }); tx.textContent = line; });
+  if (o.num) { const nx = mx + (o.ndx ?? 0), ny = my + (o.ndy ?? 0); el('circle', { cx:nx, cy:ny, r:15, class:'num' }); const tt = el('text', { x:nx, y:ny + 5, 'text-anchor':'middle', class:'numt' }); tt.textContent = o.num; }
+}
+// Flux du code
+link([P('dev','b'), P('rapp','t')], { label:'git push', dx:50, anchor:'start', dx:12 });
+link([P('rapp','r'), [440, P('rapp','r')[1]], [440, P('c1','l')[1]], P('c1','l')], { red:true, num:'1', ndx:0, ndy:0, lp:0.5 });
+['c1','c2','c3','c4'].forEach((c, i) => link([P(c,'b'), P(['c2','c3','c4','c5'][i],'t')]));
+link([P('c5','r',0.3), [905, P('c5','r',0.3)[1]], [905, P('harbor','l')[1]], P('harbor','l')], { red:true, num:'2', lp:0.35, ndy:-28 });
+link([P('c5','l',0.4), [430, P('c5','l',0.4)[1]], [430, P('rgit','r',0.4)[1]], P('rgit','r',0.4)], { red:true, label:'nouveau tag', dy:-14 });
+link([P('rgit','b'), [P('rgit','b')[0], 710], [937, 710], [937, P('argo','l',0.3)[1]], P('argo','l',0.3)], { red:true, num:'3', label:'surveillé par Argo CD', lp:0.45, dy:-16, ndx:150, ndy:0 });
+// Argo -> préprod (par la gauche du cluster outils)
+link([P('argo','l',0.75), [962, P('argo','l',0.75)[1]], [962, P('pre','l')[1]], P('pre','l')], { red:true, label:'auto', anchor:'start', dx:6, lp:0.92 });
+// Argo -> prod (validation humaine)
+link([P('argo','r'), [1370, P('argo','r')[1]], [1370, 446], [1897, 446], [1897, P('api','l',0.3)[1]], P('api','l',0.3)], { red:true, num:'4', label:'prod : après validation humaine', lp:0.55, dy:20 });
+// Trafic utilisateurs
+link([P('users','r'), P('cf','l')], { label:'HTTPS 443', dy:-16 });
+link([P('cf','b'), P('lb','t')]);
+link([P('lb','b'), P('ing','t',0.76)]);
+link([P('ing','b',0.76), P('api','t')]);
+link([P('api','l',0.7), P('pg','r',0.4)], { label:'SQL', dy:-14 });
+link([P('wk','l',0.5), P('rd','r',0.5)], { label:'file', dy:-14 });
+link([P('api','r',0.35), P('wave','l',0.35)], { label:'paiement', dy:-14 });
+link([P('wave','t'), [P('wave','t')[0], 158], P('cf','r')], { label:'webhooks signés', anchor:'end', dx:-10, lp:0.5 });
+link([P('wk','r',0.5), P('gem','l',0.5)], { label:'HTTPS', dy:-14 });
+// Secrets, sauvegardes, supervision
+link([P('vault','r'), [1395, P('vault','r')[1]], [1395, P('es','l')[1]], P('es','l')], { dash:true, num:'5', label:'secrets', lp:0.15, anchor:'start', dx:10, ndx:0, ndy:120 });
+link([P('kyv','t',0.2), [P('kyv','t',0.2)[0], 752]], { dash:true });
+link([P('pg','b',0.2), [P('pg','b',0.2)[0], 760], [1372, 760], [1372, P('s3','r',0.35)[1]], P('s3','r',0.35)], { dash:true, num:'6', label:'WAL', lp:0.55, anchor:'start', dx:10, ndx:0, ndy:-60 });
+link([P('vel','l'), [1380, P('vel','l')[1]], [1380, P('s3','r',0.6)[1]], P('s3','r',0.6)], { dash:true });
+link([P('obs','r'), P('alert','l')], { label:'règles d’alerte', dy:-14 });
+link([P('obs','b',0.3), [P('obs','b',0.3)[0], 1040], [1365, 1040], [1365, P('graf','r')[1]], P('graf','r')], { dash:true, label:'métriques', lp:0.3, dy:-12 });
+link([P('alert','b'), P('ops','t')]);
+// Infrastructure
+link([P('rinf','l'), [58, P('rinf','l')[1]], [58, 757], [150, 757], [150, 775]], { label:'plan + apply', anchor:'start', dx:8, lp:0.75 });
+link([P('tf','r'), P('an','l')], { label:'inventaire', dy:-14 });
+link([P('an','r'), [925, P('an','r')[1]]], { label:'configure', dy:-14, anchor:'end', dx:-14 });
+link([P('tf','b'), [P('tf','b')[0], 1000], [905, 1000], [905, 1170], [950, 1170]], { dash:true, label:'état', lp:0.5, dy:-12 });
+</script>
+</body></html>

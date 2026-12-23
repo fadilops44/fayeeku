@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Architecture actuelle Fayeeku</title>
+<link rel="stylesheet" href="commun.css">
+<style> body { width:2440px; height:1290px; } </style></head><body>
+<h1><span>Fayeeku</span> — architecture de déploiement actuelle (préproduction AWS)</h1>
+<div class="sub">Réellement en ligne depuis le 23 décembre 2026 : infrastructure créée par Terraform, serveur configuré par Ansible, versions livrées par GitHub Actions.</div>
+
+<!-- Poste administrateur -->
+<div class="z zi" style="left:40px;top:140px;width:520px;height:560px"><div class="t">Poste administrateur (Mac)</div></div>
+<div class="b plat" id="login" style="left:70px;top:180px;width:460px;height:80px"><b>aws login</b><small>connexion AWS temporaire, aucune clé d'accès stockée</small></div>
+<div class="b iac" id="tf" style="left:70px;top:295px;width:460px;height:150px"><b>Terraform — infra/terraform/aws-demo</b><small>crée : serveur EC2, IP fixe, groupe de sécurité, clé SSH d'administration<br>écrit l'inventaire Ansible · « No changes » au contrôle</small></div>
+<div class="b iac" id="an" style="left:70px;top:480px;width:460px;height:190px"><b>Ansible — infra/ansible</b><small>4 rôles : common · docker · caddy · fayeeku<br>secrets chiffrés par ansible-vault (hors du dépôt)<br>données fictives semées une seule fois<br>idempotent : 0 modification quand on le rejoue</small></div>
+
+<!-- GitHub -->
+<div class="z zs" style="left:600px;top:140px;width:620px;height:560px"><div class="t">GitHub</div></div>
+<div class="b src" id="repo" style="left:630px;top:180px;width:560px;height:90px"><b>Dépôt fadilops44/fayeeku</b><small>code · Dockerfile · ci.yml · infra/terraform · infra/ansible</small></div>
+<div class="b ci" id="act" style="left:630px;top:305px;width:560px;height:120px"><b>GitHub Actions — 4 jobs</b><small>chaque push : tests (67) · parcours Chrome (21) · image testée (21)<br>étiquette <b style="display:inline;font-size:15px">v1.2.3</b> sur main : + <b style="display:inline;font-size:15px">déploiement automatique</b> et vérifications publiques</small></div>
+<div class="b plat" id="envs" style="left:630px;top:460px;width:270px;height:210px"><b>Environnements</b><small><b style="display:inline;font-size:15px">preprod</b> : automatique, secrets SSH, étiquettes v*.*.* uniquement<br><br><b style="display:inline;font-size:15px">production</b> : approbation obligatoire, prête mais inutilisée</small></div>
+<div class="b data db" id="ghcr" style="left:920px;top:460px;width:270px;height:210px"><b>GHCR</b><small>registre d'images<br>:commit · :v1.2.3 · empreinte sha256<br>paquet public en lecture</small></div>
+
+<!-- Internet -->
+<div class="b pill ext" id="users" style="left:1700px;top:128px;width:330px;height:66px"><b>🌍 Navigateur · téléphone</b><small>HTTPS 443</small></div>
+<div class="b ext" id="dns" style="left:2065px;top:122px;width:335px;height:78px"><b>DNS gratuit sslip.io</b><small>16-171-91-56.sslip.io → 16.171.91.56</small></div>
+
+<!-- AWS -->
+<div class="z zk" style="left:1260px;top:230px;width:1140px;height:1030px;border-color:#e07b00;background:#fffcf7"><div class="t" style="color:#c46a00">AWS — région eu-north-1 (Stockholm) — compte « plan gratuit » (crédits offerts)</div></div>
+<div class="z zg" style="left:1290px;top:285px;width:1080px;height:950px"><div class="t">Groupe de sécurité fayeeku-web — entrées autorisées : 22 · 80 · 443</div></div>
+<div class="b plat pill" id="eip" style="left:1320px;top:320px;width:330px;height:70px"><b>IP fixe 16.171.91.56</b><small>Elastic IP</small></div>
+
+<div class="z zk" style="left:1320px;top:425px;width:1020px;height:790px"><div class="t">EC2 m7i-flex.large · Ubuntu 24.04 · disque chiffré · IMDSv2</div></div>
+<div class="b plat" id="sys" style="left:1690px;top:465px;width:620px;height:80px"><b>Système (rôle common)</b><small>ufw · fail2ban · SSH par clé, sans root · mises à jour de sécurité auto · utilisateur deploy</small></div>
+<div class="b app" id="caddy" style="left:1350px;top:465px;width:300px;height:125px"><b>Caddy :443</b><small>certificat Let's Encrypt<br>HTTP → HTTPS · HSTS</small></div>
+<div class="b plat" id="env" style="left:1350px;top:625px;width:300px;height:110px"><b>.env (droits 0600)</b><small>secrets écrits par Ansible depuis le coffre</small></div>
+<div class="b off" id="sim" style="left:1350px;top:770px;width:300px;height:110px"><b>Paiements simulés</b><small>simulateur intégré, aucun appel à Wave · analyses IA désactivées</small></div>
+
+<div class="z zn" style="left:1690px;top:580px;width:620px;height:430px;border-color:#A82D55;border-style:dashed"><div class="t" style="color:#A82D55;font-size:17px">Docker Compose — /opt/fayeeku (utilisateur deploy)</div></div>
+<div class="b app" id="app" style="left:1720px;top:620px;width:560px;height:125px"><b>fayeeku_app — API + interface</b><small>ghcr.io/fadilops44/fayeeku:v1.0.0 · écoute 127.0.0.1:4100<br>image téléchargée depuis GHCR · migrations au démarrage<br>/api/health donne la version</small></div>
+<div class="b data db" id="pg" style="left:1720px;top:785px;width:270px;height:190px"><b>fayeeku_db</b><small>PostgreSQL 16<br>volume pgdata<br>127.0.0.1 uniquement</small></div>
+<div class="b data db" id="rd" style="left:2010px;top:785px;width:270px;height:190px"><b>fayeeku_redis</b><small>Redis 7 · volume<br>file BullMQ<br>(cycle de facturation horaire)</small></div>
+
+<div class="card" style="left:1350px;top:1045px;width:960px;height:150px;border-color:#bbb;border-style:dashed;font-size:15.5px">
+  <h4 style="font-size:16.5px">Écarts assumés (démonstration) par rapport à l'architecture cible</h4>
+  Un seul serveur · base dans un conteneur, sans sauvegarde programmée · SSH ouvert à Internet (clé uniquement + fail2ban), car les machines GitHub Actions n'ont pas d'adresse fixe · supervision limitée aux contrôles de santé.
+</div>
+
+<!-- Légende -->
+<div class="card" style="left:40px;top:770px;width:1180px;height:330px;border-color:#ddd">
+  <h4>Qui fait quoi</h4>
+  <ul>
+    <li><b style="color:#7a4fd8">Terraform</b> : crée l'infrastructure AWS (une fois) ; <code>terraform destroy</code> supprime tout après la soutenance.</li>
+    <li><b style="color:#7a4fd8">Ansible</b> : configure le serveur par SSH avec l'utilisateur <code>ubuntu</code> (système, Docker, Caddy, application).</li>
+    <li><b style="color:#c07500">GitHub Actions</b> : livre chaque nouvelle version par SSH avec l'utilisateur <code>deploy</code> (sans droits administrateur) ; le serveur télécharge l'image depuis GHCR.</li>
+    <li><b style="color:#A82D55">Caddy</b> : seul point d'entrée web ; l'application, PostgreSQL et Redis n'écoutent que sur 127.0.0.1.</li>
+  </ul>
+  <div style="margin-top:14px;font-size:16px;color:#444">Trois niveaux de filtrage : groupe de sécurité AWS → pare-feu ufw du serveur → services liés à 127.0.0.1.<br>
+  Adresse publique : <b>https://16-171-91-56.sslip.io</b> · données fictives · comptes de démonstration aux mots de passe générés au hasard.</div>
+</div>
+
+<svg id="s" width="2440" height="1290"></svg>
+<script src="fleches.js"></script>
+<script>
+link([P('login','b'), P('tf','t')], { label:'identifiants temporaires', anchor:'start', dx:10 });
+link([P('tf','b'), P('an','t')], { label:'inventaire généré', anchor:'start', dx:10 });
+link([P('tf','r',0.7), [580, P('tf','r',0.7)[1]], [580, 718], [1260, 718]], { label:'API AWS : crée', lp:0.5, dy:-12 });
+link([P('an','r',0.6), [588, P('an','r',0.6)[1]], [588, 732], [1240, 732], [1240, 950], [1320, 950]], { label:'SSH ubuntu@ (configuration)', lp:0.45, dy:14 });
+link([P('repo','b'), P('act','t')], { label:'push · étiquette v1.2.3', anchor:'start', dx:10 });
+link([P('act','b',0.25), P('envs','t',0.5)]);
+link([P('act','b',0.78), P('ghcr','t',0.5)], { label:'image testée', anchor:'start', dx:10 });
+link([P('act','r',0.5), [1300, P('act','r',0.5)[1]], [1300, P('eip','l')[1]], P('eip','l')], { red:true, label:'SSH deploy@', lp:0.5, dy:-14 });
+link([P('users','r'), P('dns','l')], { label:'DNS', dy:-14 });
+link([P('users','b'), [P('users','b')[0], 268], [P('eip','t')[0], 268], P('eip','t')], { red:true });
+link([P('eip','b'), P('caddy','t',0.45)]);
+link([P('caddy','r',0.55), [1670, P('caddy','r',0.55)[1]], [1670, P('app','l',0.5)[1]], P('app','l',0.5)], { label:'127.0.0.1:4100', lp:0.3, anchor:'end', dx:-6 });
+link([P('env','r',0.5), [1705, P('env','r',0.5)[1]], [1705, P('app','l',0.85)[1]], P('app','l',0.85)], { dash:true });
+link([P('app','b',0.2), P('pg','t')], { label:'SQL', anchor:'start', dx:8 });
+link([P('app','b',0.8), P('rd','t')], { label:'file', anchor:'start', dx:8 });
+</script>
+</body></html>

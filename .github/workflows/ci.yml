@@ -3,10 +3,11 @@
 #  1. qualite   : types, tests unitaires et d'intégration (PostgreSQL réel), construction, audit
 #  2. e2e       : application démarrée + parcours complet dans Chrome
 #  3. image     : construction de l'image Docker, démarrage de CETTE image et parcours complet
-#                 contre elle, puis publication sur GHCR (branche main uniquement)
-#  4. deploiement : livraison avec validation humaine (environnement « production »).
-#                 Désactivé tant que la variable de dépôt DEPLOY_ENABLED ne vaut pas « true » :
-#                 aucun serveur de production n'existe encore (voir docs/deploiement.md).
+#                 contre elle, puis publication sur GHCR (main et étiquettes de version)
+#  4. deploiement : uniquement pour une étiquette v*.*.* posée sur main : mise en ligne automatique
+#                 sur la préproduction AWS (environnement « preprod »), puis vérifications depuis
+#                 Internet. Serveur créé par Terraform, configuré par Ansible (docs/deploiement-aws.md).
+#                 Une future production utiliserait l'environnement « production » (approbation).
 #
 # Un échec à n'importe quelle étape bloque les suivantes.
 

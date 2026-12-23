@@ -40,7 +40,7 @@ Tableau: Découpage du projet en lots de travail
 | L3 — Conception | Modèle de données, architecture, règles métier, diagrammes UML | Étudiant (assisté par IA) | Chapitre 4, diagrammes |
 | L4 — Réalisation | Corrections du prototype, serveur, paiements, cycle de facturation, interface | Étudiant (assisté par IA) | Code dans Git |
 | L5 — Tests | Tests unitaires, d'intégration, de bout en bout, performance, restauration | Étudiant (assisté par IA) | Chapitre 7, preuves datées |
-| L6 — Déploiement | Image Docker, pipeline CI/CD, sauvegardes, procédure | Étudiant (assisté par IA) | Chapitre 8, guide d'installation |
+| L6 — Déploiement | Image Docker, pipeline CI/CD, Terraform et Ansible, préproduction en ligne, procédure | Étudiant (assisté par IA) | Chapitre 8, guide d'installation |
 | L7 — Rédaction et soutenance | Mémoire, annexes, support et démonstration | Étudiant | Mémoire, présentation, vidéo de secours |
 
 ### 3.4 Planification prévue et réalisée
@@ -109,7 +109,7 @@ Tableau: Jalons du projet
 | Dépôt pour prélecture | Annoncé pour le 27 novembre 2026 | Envoyé le 6 décembre 2026 |
 | Retour de prélecture | Rapport daté du 16 décembre 2026 | Reçu le 20 décembre ; 15 réserves traitées (annexe D) |
 | Publication du dépôt et première exécution du pipeline | Avant la soutenance | Voir section 8.3 |
-| Mise en ligne de la démonstration | Avant la soutenance | Non atteint : démonstration locale (section 8.4) |
+| Mise en ligne de la démonstration | Avant la soutenance | Atteint le 23 décembre 2026 : préproduction AWS, données fictives (section 8.1) |
 | Dépôt de la version corrigée | 23 décembre 2026 (numérique), 25 décembre (papier) | Version présente |
 
 **Validations.** Aucun échange formel n'a eu lieu avec l'encadreur avant la prélecture. La prélecture a donc constitué la première validation : son rapport formule 15 réserves (R01 à R15), dont 4 prioritaires. Chacune est consignée en annexe D avec la correction apportée, la section modifiée et la preuve.
@@ -405,6 +405,8 @@ Tableau: Coût de fonctionnement sur 12 mois
 | **Total fonctionnement sur 12 mois** | | | | | **176 532 FCFA** | soit environ 14 711 FCFA par mois |
 
 **Prix des sauvegardes.** Hetzner affiche un prix « lié au serveur, à partir de 1,098 € » par mois, sans préciser le calcul. La version de prélecture retenait ce prix minimal, qui correspond en fait au plus petit serveur (1,098 € = 20 % de 5,49 €). Pour le CPX22, le chiffrage applique la même proportion : 20 % de 16,99 €, soit 3,398 €. C'est une hypothèse de prudence, à confirmer sur le bon de commande.
+
+**Préproduction de démonstration.** La préproduction mise en ligne le 23 décembre 2026 tourne sur un compte AWS au plan gratuit : les 100 $ de crédits offerts aux nouveaux comptes couvrent le serveur pendant la période de soutenance. Aucun paiement n'a été fait. Ce compte se ferme à la fin des crédits ou au bout de six mois : le chiffrage ci-dessus reste celui de la production.
 
 Tous les prix sont hors taxes. Les montants en euros sont convertis à la parité fixe (1 € = 655,957 FCFA) ; le prix du domaine, en dollars, au taux de la BCE du 4 décembre 2026 (1 € = 1,0801 $). Les frais Wave payés par les marchands sur leurs encaissements ne figurent pas dans ce tableau : ils ne sont pas à la charge de Fayeeku.
 
