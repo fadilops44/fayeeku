@@ -15,6 +15,8 @@ name: CI
 on:
   push:
     branches: [main, develop]
+    # Une étiquette de version (v1.0.0, v1.2.3…) déclenche la mise en ligne ; un simple push ne déploie pas
+    tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
 
@@ -137,7 +139,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Construction de l'image
-        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t "${IMAGE,,}" .
+        # Version affichée par /api/health : l'étiquette (v1.2.3) pour une version, sinon le commit
+        run: docker build --build-arg APP_VERSION=${{ github.ref_type == 'tag' && github.ref_name || github.sha }} -t "${IMAGE,,}" .
       - name: Configuration de test (secrets générés pour ce job)
         run: |
           cp .env.example .env
@@ -169,20 +172,26 @@ jobs:
           path: |
             image-captures
             image.log
-      - name: Publication sur GHCR (main uniquement), avec l'empreinte (digest) publiée
-        if: github.ref == 'refs/heads/main'
+      - name: Publication sur GHCR (main et versions étiquetées), avec l'empreinte (digest) publiée
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           docker push "${IMAGE,,}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            docker tag "${IMAGE,,}" "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+            docker push "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+            echo "Version publiée : ${GITHUB_REF_NAME} (commit ${GITHUB_SHA})" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           echo "Empreinte : $(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE,,}")" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploiement:
-    name: Déploiement automatique en préproduction
+    name: Déploiement de la version en préproduction
     needs: image
-    # Activé par la variable DEPLOY_ENABLED=true (serveur AWS créé par Terraform, configuré par Ansible)
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    # Seulement pour une étiquette de version (v1.2.3), et si DEPLOY_ENABLED=true (serveur AWS créé par
+    # Terraform, configuré par Ansible). Un push ordinaire est testé mais jamais déployé.
+    if: startsWith(github.ref, 'refs/tags/v') && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # Préproduction : déploiement automatique dès que l'image est testée. Une future production utiliserait
+    # Préproduction : déploiement automatique dès que la version est testée. Une future production utiliserait
     # l'environnement GitHub « production », qui exige une approbation humaine.
     concurrency: { group: deploiement-preprod, cancel-in-progress: false }
     environment:
@@ -192,7 +201,18 @@ jobs:
       # Prérequis sur le serveur (docs/deploiement.md) : utilisateur « deploy » membre du groupe docker,
       # dossier /opt/fayeeku contenant docker-compose.yml et .env (jamais dans le dépôt),
       # accès en lecture à GHCR si le paquet est privé (docker login fait une fois sur le serveur).
-      - name: Déploiement de la version ${{ github.sha }} sur le serveur
+      # Refuse une étiquette posée sur un commit qui n'est pas dans main (branche non relue, essai local…)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Contrôle — la version étiquetée appartient à main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::L'étiquette ${GITHUB_REF_NAME} ne pointe pas sur un commit de main"; exit 1; }
+          echo "Version ${GITHUB_REF_NAME} = commit ${GITHUB_SHA}, présent dans main" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Déploiement de la version ${{ github.ref_name }} sur le serveur
         env:
           SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
           SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
@@ -203,7 +223,7 @@ jobs:
           echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           install -m 600 /dev/null key && echo "$SSH_KEY" > key
           trap 'rm -f key' EXIT
-          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
           ssh -i key -o StrictHostKeyChecking=yes deploy@"$SSH_HOST" bash -s -- "$IMAGE" <<'DEPLOY'
           set -euo pipefail
           cd /opt/fayeeku
@@ -239,8 +259,8 @@ jobs:
           }
           check /api/health 200
           grep -q '"database":"ok"' /tmp/r
-          grep -q "\"version\":\"$GITHUB_SHA\"" /tmp/r || { echo "::error::La version en ligne n'est pas $GITHUB_SHA"; cat /tmp/r; exit 1; }
-          echo "- Version en ligne = commit $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q "\"version\":\"$GITHUB_REF_NAME\"" /tmp/r || { echo "::error::La version en ligne n'est pas $GITHUB_REF_NAME"; cat /tmp/r; exit 1; }
+          echo "- Version en ligne = $GITHUB_REF_NAME (commit $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
           check / 200
           grep -qi '<div id="root">' /tmp/r
           check /api/merchant/overview 401   # espace marchand refusé sans connexion

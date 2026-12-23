@@ -38,19 +38,27 @@ cd ../../ansible && ./generer-secrets.sh && ansible-playbook playbook.yml
 
 Le playbook est **idempotent** : relancé sur un serveur déjà configuré, il ne change rien (vérifié : 0 modification).
 
-## Pipeline : déploiement automatique en préproduction
+## Pipeline : mise en ligne par étiquette de version
 
-Chaque commit sur `main` dont l'image a passé tous les tests est **déployé automatiquement** sur ce serveur
-(environnement GitHub « preprod », branche `main` uniquement, sans approbation). L'environnement « production »,
-qui exige l'approbation du propriétaire du dépôt, est conservé pour une future production réelle : c'est la règle
-du chapitre 8 (préproduction automatique, production après validation humaine).
+Un **push** sur `main` est testé (qualité, parcours, image) et l'image est publiée, mais **rien n'est déployé**.
+La mise en ligne se déclenche uniquement en créant une **étiquette de version** sur un commit de `main` :
+
+```bash
+git tag -a v1.0.0 -m "Version 1.0.0"
+git push origin v1.0.0
+```
+
+Le pipeline reteste alors ce commit, publie l'image `:v1.0.0`, vérifie que l'étiquette pointe bien sur un commit de
+`main`, puis déploie **automatiquement** en préproduction (environnement GitHub « preprod », qui n'accepte que les
+étiquettes `v*.*.*`). L'environnement « production », qui exige l'approbation du propriétaire du dépôt, est
+conservé pour une future production réelle. Revenir en arrière = redéployer l'étiquette précédente.
 
 Variables du dépôt : `DEPLOY_ENABLED=true`, `PROD_URL`. Secrets de l'environnement « preprod » : `PROD_SSH_HOST`,
 `PROD_SSH_KEY` (clé dédiée de l'utilisateur `deploy`, sans droits administrateur), `PROD_SSH_KNOWN_HOSTS`
 (empreinte ED25519 vérifiée par la connexion d'administration).
 
 Le job télécharge l'image du commit, redémarre l'application, affiche la version et l'empreinte déployées, puis
-vérifie depuis Internet : santé et base (200), **version en ligne égale au commit** (`/api/health` renvoie
+vérifie depuis Internet : santé et base (200), **version en ligne égale à l'étiquette** (`/api/health` renvoie
 `version`, fixée à la construction de l'image), interface (200), espace marchand sans connexion (401), reçu
 inexistant (404), en-tête HSTS.
 
