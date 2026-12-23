@@ -1,0 +1,14 @@
+# Variables non secrètes. Les secrets sont dans vault.yml (chiffré par ansible-vault, hors du dépôt).
+fayeeku_dir: /opt/fayeeku
+fayeeku_repo_root: "{{ playbook_dir }}/../.."
+# Version initiale ; ensuite c'est le pipeline (job « deploiement ») qui fixe la version déployée
+fayeeku_version: 895c56da08e20a08973f53486303347e3bcd6e7e
+fayeeku_image: "ghcr.io/fadilops44/fayeeku:{{ fayeeku_version }}"
+fayeeku_url: "https://{{ fayeeku_domain }}"
+fayeeku_payment_mode: simulation        # aucun vrai paiement
+fayeeku_allow_time_travel: "true"       # préproduction : l'horloge simulée sert à la démonstration
+fayeeku_seed_admin_email: admin@fayeeku.test
+fayeeku_seed_demo_email: demo@sunu-academie.test
+
+deploy_user: deploy
+deploy_public_key: "{{ lookup('file', '~/.ssh/fayeeku_aws_deploy.pub') }}"

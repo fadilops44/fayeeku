@@ -1,0 +1,11 @@
+# Configuration complète du serveur Fayeeku (préproduction de démonstration)
+#   ansible-playbook playbook.yml
+# Idempotent : peut être relancé sans risque ; les données ne sont semées qu'une seule fois.
+- name: Configurer le serveur et déployer Fayeeku
+  hosts: fayeeku
+  become: true
+  roles:
+    - common   # mises à jour, durcissement SSH, pare-feu local, fail2ban, utilisateur deploy
+    - docker   # moteur Docker + Compose, rotation des journaux
+    - caddy    # proxy HTTPS (certificat Let's Encrypt automatique)
+    - fayeeku  # fichiers de l'application, démarrage, données de démonstration, vérifications

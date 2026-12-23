@@ -1,0 +1,64 @@
+- name: Mettre à jour le système
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+
+- name: Installer les outils de base et de sécurité
+  ansible.builtin.apt:
+    name: [fail2ban, unattended-upgrades, ufw, curl, ca-certificates]
+    state: present
+
+- name: Activer les mises à jour de sécurité automatiques
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Durcir SSH (clés uniquement, pas de connexion root)
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-fayeeku.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      MaxAuthTries 3
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Redémarrer SSH
+
+- name: Activer fail2ban
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+
+- name: Pare-feu local — autoriser SSH, HTTP et HTTPS
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["22", "80", "443"]
+
+- name: Pare-feu local — tout le reste est refusé en entrée
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Créer l'utilisateur de déploiement (sans mot de passe)
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    password_lock: true
+
+- name: Autoriser la clé SSH du pipeline pour l'utilisateur de déploiement
+  ansible.posix.authorized_key:
+    user: "{{ deploy_user }}"
+    key: "{{ deploy_public_key }}"
+    exclusive: true
+
+- name: Appliquer tout de suite les redémarrages demandés
+  ansible.builtin.meta: flush_handlers

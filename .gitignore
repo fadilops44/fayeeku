@@ -30,3 +30,11 @@ dist-ssr
 coverage
 backups
 memoire/*.docx
+
+# Terraform : état local et fournisseurs téléchargés (jamais dans le dépôt)
+.terraform/
+*.tfstate
+*.tfstate.*
+# Ansible : coffre de secrets et inventaire généré par Terraform
+infra/ansible/group_vars/all/vault.yml
+infra/ansible/inventory/*.ini

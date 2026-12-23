@@ -1,0 +1,8 @@
+# Géré par Ansible (rôle caddy)
+{{ fayeeku_domain }} {
+	encode gzip
+	reverse_proxy 127.0.0.1:4100
+	log {
+		output file /var/log/caddy/fayeeku.log
+	}
+}

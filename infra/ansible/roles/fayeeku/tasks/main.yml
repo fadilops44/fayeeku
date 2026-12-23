@@ -1,0 +1,68 @@
+- name: Dossier de l'application
+  ansible.builtin.file:
+    path: "{{ fayeeku_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+- name: Copier docker-compose.yml (celui du dépôt)
+  ansible.builtin.copy:
+    src: "{{ fayeeku_repo_root }}/docker-compose.yml"
+    dest: "{{ fayeeku_dir }}/docker-compose.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0640"
+
+- name: Écrire le fichier de configuration .env (secrets issus du coffre)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ fayeeku_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Télécharger les images et démarrer l'application
+  ansible.builtin.command:
+    cmd: docker compose --profile app up -d --pull missing
+    chdir: "{{ fayeeku_dir }}"
+  become_user: "{{ deploy_user }}"
+  register: compose_up
+  changed_when: "'Started' in compose_up.stderr or 'Recreated' in compose_up.stderr or 'Created' in compose_up.stderr"
+
+- name: Attendre que l'application réponde
+  ansible.builtin.uri:
+    url: http://127.0.0.1:4100/api/health
+  register: health
+  until: health.status == 200
+  retries: 40
+  delay: 3
+
+# Le script refuse de tourner si NODE_ENV=production (il efface la base). Ici la base est neuve et réservée à la
+# préproduction de démonstration : on lève ce garde-fou pour cette seule commande, et une seule fois (« creates »).
+- name: Semer les données de démonstration fictives (une seule fois, base neuve)
+  ansible.builtin.command:
+    cmd: docker compose exec -T -e NODE_ENV=development app node --import tsx server/src/seed.ts
+    chdir: "{{ fayeeku_dir }}"
+    creates: "{{ fayeeku_dir }}/.donnees-semees"
+  become_user: "{{ deploy_user }}"
+  register: seed
+
+- name: Marquer les données comme semées
+  ansible.builtin.file:
+    path: "{{ fayeeku_dir }}/.donnees-semees"
+    state: touch
+    owner: "{{ deploy_user }}"
+    mode: "0640"
+  when: seed is changed
+
+- name: Vérifier l'accès public en HTTPS (certificat Let's Encrypt)
+  ansible.builtin.uri:
+    url: "{{ fayeeku_url }}/api/health"
+  delegate_to: localhost
+  become: false
+  register: public_health
+  until: public_health.status == 200
+  retries: 30
+  delay: 5

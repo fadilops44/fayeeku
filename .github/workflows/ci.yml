@@ -183,7 +183,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     # L'environnement « production » doit exiger l'approbation d'une personne autorisée (réglage GitHub)
-    environment: production
+    environment:
+      name: production
+      url: ${{ vars.PROD_URL }}
     steps:
       # Prérequis sur le serveur (docs/deploiement.md) : utilisateur « deploy » membre du groupe docker,
       # dossier /opt/fayeeku contenant docker-compose.yml et .env (jamais dans le dépôt),
@@ -206,8 +208,38 @@ jobs:
           export FAYEEKU_IMAGE="$1"
           docker compose pull app
           docker compose --profile app up -d
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4100/api/health && exit 0; sleep 2; done
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:4100/api/health; then
+              echo
+              echo "Version déployée : $(docker inspect --format '{{.Config.Image}}' fayeeku_app)"
+              echo "Empreinte : $(docker image inspect --format '{{index .RepoDigests 0}}' "$FAYEEKU_IMAGE")"
+              exit 0
+            fi
+            sleep 2
+          done
           echo "Contrôle de santé en échec après le déploiement de $FAYEEKU_IMAGE" >&2
           docker compose logs --tail 100 app >&2
           exit 1
           DEPLOY
+
+      # Tests après déploiement, depuis Internet, sur l'adresse publique en HTTPS
+      - name: Vérifications après déploiement (adresse publique)
+        env:
+          PROD_URL: ${{ vars.PROD_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$PROD_URL"
+          echo "## Vérifications après déploiement — $PROD_URL" >> "$GITHUB_STEP_SUMMARY"
+          check() {
+            local code; code=$(curl -s -o /tmp/r -w '%{http_code}' "$PROD_URL$1")
+            echo "- \`$1\` : HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$code" = "$2" ]
+          }
+          check /api/health 200
+          grep -q '"database":"ok"' /tmp/r
+          check / 200
+          grep -qi '<div id="root">' /tmp/r
+          check /api/merchant/overview 401   # espace marchand refusé sans connexion
+          check /api/receipts/jeton-inexistant 404
+          curl -sI "$PROD_URL" | grep -qi '^strict-transport-security' && echo "- En-tête HSTS présent" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Toutes les vérifications après déploiement sont réussies."

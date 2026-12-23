@@ -1,0 +1,21 @@
+- name: Installer Caddy (paquet Ubuntu)
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+
+- name: Configurer Caddy (HTTPS automatique vers l'application)
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Recharger Caddy
+
+- name: Démarrer Caddy
+  ansible.builtin.service:
+    name: caddy
+    state: started
+    enabled: true
+
+- name: Appliquer tout de suite les redémarrages demandés
+  ansible.builtin.meta: flush_handlers

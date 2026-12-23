@@ -1,0 +1,27 @@
+- name: Installer Docker et Compose (paquets Ubuntu)
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2]
+    state: present
+
+- name: Limiter la taille des journaux des conteneurs
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "5" } }
+    mode: "0644"
+  notify: Redémarrer Docker
+
+- name: Démarrer Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Donner à l'utilisateur de déploiement l'accès à Docker
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    groups: docker
+    append: true
+
+- name: Appliquer tout de suite les redémarrages demandés
+  ansible.builtin.meta: flush_handlers

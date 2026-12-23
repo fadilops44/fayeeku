@@ -1,0 +1,7 @@
+# Modèle : le vrai fichier vault.yml est créé et chiffré par ./generer-secrets.sh (jamais dans le dépôt)
+vault_db_password: "<aléatoire>"
+vault_jwt_secret: "<au moins 32 caractères>"
+vault_encryption_key: "<32 octets en base64>"
+vault_simulator_webhook_secret: "<au moins 16 caractères>"
+vault_seed_admin_password: "<aléatoire>"
+vault_seed_demo_password: "<aléatoire>"
